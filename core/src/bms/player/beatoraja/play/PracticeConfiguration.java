@@ -768,7 +768,7 @@ public final class PracticeConfiguration {
 		}, false, "GRAPHTYPE", practice -> GRAPHTYPESTR[practice.property.graphtype]),
 		SCROLLMODE((practice, inc, isAnalog, turboSpeed) -> {
 			practice.property.scrollmode = (practice.property.scrollmode + (inc ? 1 : 2)) % 3;
-		}, false, "SCROLL MODIFY MODE", practice -> SCROLLMODESTR[practice.property.scrollmode]),
+		}, false, "SCROLL MODIFY", practice -> SCROLLMODESTR[practice.property.scrollmode]),
 		OPTION1P((practice, inc, isAnalog, turboSpeed) -> {
 			final int options = (practice.model.getMode() == Mode.POPN_5K || practice.model.getMode() == Mode.POPN_9K ? 7 : 10);
 			practice.property.random = (practice.property.random + (inc ? 1 : (options -1))) % options;
