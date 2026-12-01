@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PracticeConfiguration の項目操作・DP 2Pコントローラー入力・設定ファイル互換性の単体テスト
+ * PracticeConfiguration の項目操作・DP 2Pコントローラー入力・設定ファイル互換性・項目名の長さの単体テスト
  */
 class PracticeConfigurationTest {
 
@@ -63,10 +63,22 @@ class PracticeConfigurationTest {
     @Test
     @DisplayName("設定値に対応した表示文字列になること")
     void testScrollModeText() {
-        String[] expected = {"SCROLL MODIFY MODE : OFF", "SCROLL MODIFY MODE : REMOVE", "SCROLL MODIFY MODE : ADD"};
+        String[] expected = {"SCROLL MODIFY : OFF", "SCROLL MODIFY : REMOVE", "SCROLL MODIFY : ADD"};
         for (int i = 0; i < expected.length; i++) {
             practice.getPracticeProperty().scrollmode = i;
             assertEquals(expected[i], PracticeElement.SCROLLMODE.text.apply(practice));
+        }
+    }
+
+    @Test
+    @DisplayName("項目名が、元の beatoraja の最長の項目名（GAUGE CATEGORY）より長くないこと")
+    void testLabelsAreNotLongerThanGaugeCategory() {
+        // スキン未定義時の練習メニューは、項目名の左端から 150px（18px の文字のとき）の位置に値を描く。
+        // 元の beatoraja の項目名はすべてこの位置より手前で終わり、最長は GAUGE CATEGORY。
+        // これより長い項目名は値と重なることがある
+        int maxLength = PracticeElement.GAUGECATEGORY.label.length();
+        for (PracticeElement element : PracticeElement.values()) {
+            assertTrue(element.label.length() <= maxLength, element.label);
         }
     }
 
@@ -134,7 +146,7 @@ class PracticeConfigurationTest {
         // OPTION-1P が元の11番目(index 10)を維持し、EXTRA NOTE が末尾に来ること
         practice.create(createPracticeTestModel(Mode.BEAT_7K), new Config());
         practice.setVisibleItemCount(16);
-        assertEquals("SCROLL MODIFY MODE", practice.getVisibleItemLabel(9));
+        assertEquals("SCROLL MODIFY", practice.getVisibleItemLabel(9));
         assertEquals("OPTION-1P", practice.getVisibleItemLabel(10));
         assertEquals("EXTRA NOTE", practice.getVisibleItemLabel(11));
 
