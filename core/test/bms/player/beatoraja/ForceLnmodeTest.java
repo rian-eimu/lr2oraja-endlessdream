@@ -103,4 +103,23 @@ class ForceLnmodeTest {
     void forceLnmodeIsDisabledByDefault() {
         assertEquals(PlayerConfig.FORCE_LNMODE_OFF, new PlayerConfig().getForceLnmode());
     }
+
+    /** 開発中ビルドが boolean の forceLnmode を保存していても、読み込みに失敗しない */
+    @Test
+    void legacyBooleanForceLnmodeKeyIsIgnored() {
+        com.badlogic.gdx.utils.Json json = new com.badlogic.gdx.utils.Json();
+        json.setIgnoreUnknownFields(true);
+        PlayerConfig config = json.fromJson(PlayerConfig.class, "{\"forceLnmode\":true}");
+        config.validate();
+        assertEquals(PlayerConfig.FORCE_LNMODE_OFF, config.getForceLnmode());
+    }
+
+    @Test
+    void forceLnmodeTypeIsClampedAndPersisted() {
+        com.badlogic.gdx.utils.Json json = new com.badlogic.gdx.utils.Json();
+        json.setIgnoreUnknownFields(true);
+        PlayerConfig config = json.fromJson(PlayerConfig.class, "{\"forceLnmodeType\":9}");
+        config.validate();
+        assertEquals(PlayerConfig.FORCE_LNMODE_LN_TO_CN, config.getForceLnmode());
+    }
 }

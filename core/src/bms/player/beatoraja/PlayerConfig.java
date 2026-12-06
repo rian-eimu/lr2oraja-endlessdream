@@ -163,7 +163,7 @@ public final class PlayerConfig {
 	/**
 	 * Force LNMODE の動作 ({@link #FORCE_LNMODE_OFF} / {@link #FORCE_LNMODE_ALWAYS} / {@link #FORCE_LNMODE_LN_TO_CN})
 	 */
-	private int forceLnmode = FORCE_LNMODE_OFF;
+	private int forceLnmodeType = FORCE_LNMODE_OFF;
 	/**
 	 * CN/HCNモード時に疑似BSS(スクラッチLN+直後のスクラッチノーツ)をBSSとして、連続したスクラッチLNをMSSとして扱うか
 	 */
@@ -1092,11 +1092,11 @@ public final class PlayerConfig {
 	}
 
 	public int getForceLnmode() {
-		return forceLnmode;
+		return forceLnmodeType;
 	}
 
 	public void setForceLnmode(int forceLnmode) {
-		this.forceLnmode = MathUtils.clamp(forceLnmode, FORCE_LNMODE_OFF, FORCE_LNMODE_MAX);
+		this.forceLnmodeType = MathUtils.clamp(forceLnmode, FORCE_LNMODE_OFF, FORCE_LNMODE_MAX);
 	}
 
 	public boolean isPseudoBssAsBss() {
@@ -1260,7 +1260,7 @@ public final class PlayerConfig {
 		misslayerDuration = MathUtils.clamp(misslayerDuration, MISS_LAYER_DURATION_MIN, MISS_LAYER_DURATION_MAX);
 		musicselectinput = MathUtils.clamp(musicselectinput, 0, 2);
 		lnmode = MathUtils.clamp(lnmode, 0, PlayConfig.LNMODE_MAX);
-		forceLnmode = MathUtils.clamp(forceLnmode, FORCE_LNMODE_OFF, FORCE_LNMODE_MAX);
+		forceLnmodeType = MathUtils.clamp(forceLnmodeType, FORCE_LNMODE_OFF, FORCE_LNMODE_MAX);
 		if (migrateLnmode) {
 			migrateLnmode();
 			migrateModeOptions();
