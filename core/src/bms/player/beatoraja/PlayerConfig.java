@@ -149,6 +149,21 @@ public final class PlayerConfig {
 	 */
 	private int lnmode = 0;
 	private boolean forcedcnendings = false;
+	/** Force LNMODE: 無効 (譜面側の #LNMODE に従う) */
+	public static final int FORCE_LNMODE_OFF = 0;
+	/** Force LNMODE: 譜面側の #LNMODE (および bmson の LN 種別) を無視し、常に本体側の LN モードを使用する */
+	public static final int FORCE_LNMODE_ALWAYS = 1;
+	/**
+	 * Force LNMODE: 本体側が CN/HCN のとき、譜面側が指定した LN/HLN だけを本体側の LN モードへ変換する。
+	 * 譜面側が CN/HCN (#LNMODE 2/3) を指定している場合は譜面側を尊重する。本体側が LN/HLN のときは何もしない。
+	 */
+	public static final int FORCE_LNMODE_LN_TO_CN = 2;
+	private static final int FORCE_LNMODE_MAX = FORCE_LNMODE_LN_TO_CN;
+
+	/**
+	 * Force LNMODE の動作 ({@link #FORCE_LNMODE_OFF} / {@link #FORCE_LNMODE_ALWAYS} / {@link #FORCE_LNMODE_LN_TO_CN})
+	 */
+	private int forceLnmode = FORCE_LNMODE_OFF;
 	/**
 	 * CN/HCNモード時に疑似BSS(スクラッチLN+直後のスクラッチノーツ)をBSSとして、連続したスクラッチLNをMSSとして扱うか
 	 */
@@ -1076,6 +1091,14 @@ public final class PlayerConfig {
 		this.forcedcnendings = forcedcnendings;
 	}
 
+	public int getForceLnmode() {
+		return forceLnmode;
+	}
+
+	public void setForceLnmode(int forceLnmode) {
+		this.forceLnmode = MathUtils.clamp(forceLnmode, FORCE_LNMODE_OFF, FORCE_LNMODE_MAX);
+	}
+
 	public boolean isPseudoBssAsBss() {
 		return pseudoBssAsBss;
 	}
@@ -1237,6 +1260,7 @@ public final class PlayerConfig {
 		misslayerDuration = MathUtils.clamp(misslayerDuration, MISS_LAYER_DURATION_MIN, MISS_LAYER_DURATION_MAX);
 		musicselectinput = MathUtils.clamp(musicselectinput, 0, 2);
 		lnmode = MathUtils.clamp(lnmode, 0, PlayConfig.LNMODE_MAX);
+		forceLnmode = MathUtils.clamp(forceLnmode, FORCE_LNMODE_OFF, FORCE_LNMODE_MAX);
 		if (migrateLnmode) {
 			migrateLnmode();
 			migrateModeOptions();
