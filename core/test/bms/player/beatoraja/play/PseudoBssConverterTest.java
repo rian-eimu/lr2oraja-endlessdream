@@ -58,6 +58,21 @@ class PseudoBssConverterTest {
     }
 
     @Test
+    void skipsWhenChartSpecifiesChargeNoteLnmode() {
+        for (int chartLnmode : new int[] { LongNote.TYPE_CHARGENOTE, LongNote.TYPE_HELLCHARGENOTE }) {
+            String[] body = pseudoBss();
+            String[] lines = new String[body.length + 1];
+            lines[0] = "#LNMODE " + chartLnmode;
+            System.arraycopy(body, 0, lines, 1, body.length);
+            BMSModel model = decode(BMSModel.LNTYPE_CHARGENOTE, lines);
+            assertEquals(chartLnmode, model.getLnmode());
+
+            assertTrue(PseudoBssConverter.convert(model).isEmpty(), "#LNMODE " + chartLnmode);
+            assertEquals(3, scratchNotes(model).size());
+        }
+    }
+
+    @Test
     void convertsPseudoBssInChargeNoteMode() {
         BMSModel model = decode(BMSModel.LNTYPE_CHARGENOTE, pseudoBss());
         int before = model.getTotalNotes();

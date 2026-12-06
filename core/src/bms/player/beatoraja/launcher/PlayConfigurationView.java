@@ -212,6 +212,8 @@ public class PlayConfigurationView implements Initializable {
 	@FXML
 	private CheckBox pseudobss;
 	@FXML
+	private ComboBox<Integer> forcelnmode;
+	@FXML
 	private Slider longnoterate;
 	@FXML
 	private Spinner<Integer> hranthresholdbpm;
@@ -361,6 +363,7 @@ public class PlayConfigurationView implements Initializable {
 		initComboBox(fixhispeed, new String[] { "OFF", "START BPM", "MAX BPM", "MAIN BPM", "MIN BPM" });
 		playconfig.getItems().setAll(PlayMode.values());
 		initComboBox(lntype, new String[] { "LONG NOTE", "CHARGE NOTE", "HELL CHARGE NOTE", "HELL LONG NOTE" });
+		initComboBox(forcelnmode, new String[] { "OFF", "ALWAYS", "LN TO CN/HCN" });
 		initComboBox(gaugeautoshift, new String[] { "NONE", "CONTINUE", "SURVIVAL TO GROOVE","BEST CLEAR","SELECT TO UNDER" });
 		initComboBox(bottomshiftablegauge, new String[] { "ASSIST EASY", "EASY", "NORMAL" });
 		initComboBox(minemode, new String[] { "OFF", "REMOVE", "ADD RANDOM", "ADD NEAR", "ADD ALL" });
@@ -610,6 +613,7 @@ public class PlayConfigurationView implements Initializable {
 		longnotemode.getSelectionModel().select(player.getLongnoteMode());
 		forcedcnendings.setSelected(player.isForcedCNEndings());
 		pseudobss.setSelected(player.isPseudoBssAsBss());
+		forcelnmode.getSelectionModel().select(player.getForceLnmode());
 		longnoterate.setValue(player.getLongnoteRate());
 		hranthresholdbpm.getValueFactory().setValue(player.getHranThresholdBPM());
 		judgeregion.setSelected(player.isShowjudgearea());
@@ -732,6 +736,7 @@ public class PlayConfigurationView implements Initializable {
 		player.setLongnoteMode(longnotemode.getValue());
 		player.setForcedCNEndings(forcedcnendings.isSelected());
 		player.setPseudoBssAsBss(pseudobss.isSelected());
+		player.setForceLnmode(forcelnmode.getValue());
 		player.setLongnoteRate(longnoterate.getValue());
 		player.setHranThresholdBPM(getValue(hranthresholdbpm));
 		player.setMarkprocessednote(markprocessednote.isSelected());

@@ -117,6 +117,11 @@ public final class PseudoBssConverter {
 		if (model == null || !isTargetLntype(model.getLntype())) {
 			return EMPTY;
 		}
+		// 譜面側で #LNMODE により CN / HCN が指定されている場合は、譜面作者の意図を優先して変換しない
+		// (Force LNMODE 有効時は譜面側の指定が破棄されるため、呼び出し側が破棄前の値で判断してから呼ぶ)
+		if (isTargetLntype(model.getLnmode())) {
+			return EMPTY;
+		}
 		final Mode mode = model.getMode();
 		if (mode == null) {
 			return EMPTY;

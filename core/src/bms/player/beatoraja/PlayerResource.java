@@ -271,6 +271,70 @@ public final class PlayerResource {
 				: new ChartInformation(info.path, lnmode, info.selectedRandoms));
 	}
 
+	/**
+	 * 譜面側で指定された LN 種別 (#LNMODE / bmson の LN 種別) を破棄し、
+	 * 全ての LN を本体設定の LN モード (ChartInformation.lntype) に従わせる
+	 *
+	 * @param model 譜面データ
+	 */
+	public static void clearChartLnmode(BMSModel model) {
+		model.setLnmode(LongNote.TYPE_UNDEFINED);
+		for (TimeLine tl : model.getAllTimeLines()) {
+			for (int i = 0; i < tl.getLaneCount(); i++) {
+				if (tl.getNote(i) instanceof LongNote ln) {
+					ln.setType(LongNote.TYPE_UNDEFINED);
+				}
+				if (tl.getHiddenNote(i) instanceof LongNote ln) {
+					ln.setType(LongNote.TYPE_UNDEFINED);
+				}
+			}
+		}
+	}
+
+	/**
+	 * Force LNMODE の設定に従って、譜面側の LN 種別を破棄する
+	 *
+	 * @param model 譜面データ (本体側の LN モードは ChartInformation.lntype に設定済みであること)
+	 * @param forceLnmode {@link PlayerConfig#FORCE_LNMODE_OFF} / {@link PlayerConfig#FORCE_LNMODE_ALWAYS} / {@link PlayerConfig#FORCE_LNMODE_LN_TO_CN}
+	 */
+	public static void applyForceLnmode(BMSModel model, int forceLnmode) {
+		if (forceLnmode == PlayerConfig.FORCE_LNMODE_ALWAYS) {
+			clearChartLnmode(model);
+		} else if (forceLnmode == PlayerConfig.FORCE_LNMODE_LN_TO_CN
+				&& PseudoBssConverter.isTargetLntype(model.getLntype())) {
+			clearChartLnTypes(model, LongNote.TYPE_LONGNOTE, LongNote.TYPE_HELLLONGNOTE);
+		}
+	}
+
+	/**
+	 * 譜面側で指定された LN 種別のうち、指定した種別だけを破棄して本体設定の LN モードに従わせる。
+	 * それ以外の種別 (CN/HCN など) は譜面側の指定を維持する。
+	 */
+	private static void clearChartLnTypes(BMSModel model, int... types) {
+		if (containsType(types, model.getLnmode())) {
+			model.setLnmode(LongNote.TYPE_UNDEFINED);
+		}
+		for (TimeLine tl : model.getAllTimeLines()) {
+			for (int i = 0; i < tl.getLaneCount(); i++) {
+				if (tl.getNote(i) instanceof LongNote ln && containsType(types, ln.getType())) {
+					ln.setType(LongNote.TYPE_UNDEFINED);
+				}
+				if (tl.getHiddenNote(i) instanceof LongNote ln && containsType(types, ln.getType())) {
+					ln.setType(LongNote.TYPE_UNDEFINED);
+				}
+			}
+		}
+	}
+
+	private static boolean containsType(int[] types, int type) {
+		for (int t : types) {
+			if (t == type) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	public BMSModel loadBMSModel(Path f, int lnmode) {
 		return loadBMSModel(SongResources.fromPath(f), lnmode);
 	}
@@ -316,7 +380,13 @@ public final class PlayerResource {
 			applyLnmode(model, pconfig.getLnmode(model.getMode()));
 		}
 
-		if (pconfig != null && pconfig.isPseudoBssAsBss()) {
+		// 疑似BSS/MSS変換の可否は、Force LNMODE で破棄する前の譜面側 #LNMODE で判断する
+		final int chartLnmode = model.getLnmode();
+		if (pconfig != null) {
+			applyForceLnmode(model, pconfig.getForceLnmode());
+		}
+
+		if (pconfig != null && pconfig.isPseudoBssAsBss() && !PseudoBssConverter.isTargetLntype(chartLnmode)) {
 			final PseudoBssConverter.Result converted = PseudoBssConverter.convert(model);
 			if (!converted.isEmpty()) {
 				logger.info("疑似BSS/MSSを変換しました: BSS {} 件, MSS中間ノート {} 件", converted.bss(), converted.mssLinks());
