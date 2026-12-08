@@ -80,7 +80,8 @@ public final class ScoreLnmode {
 		return rewritten == 0 ? feature : (feature & ~rewritten) | SongData.FEATURE_UNDEFINEDLN;
 	}
 
-	private static int playedFeature(SongData song) {
+	/** 曲データの feature を、Force LNMODE 適用後の LN 種別に置き換えて返す */
+	public static int playedFeature(SongData song) {
 		final PlayerConfig current = config;
 		return current != null ? playedFeature(current, song.getMode(), song.getFeature()) : song.getFeature();
 	}
