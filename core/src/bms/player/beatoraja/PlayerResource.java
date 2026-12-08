@@ -292,6 +292,23 @@ public final class PlayerResource {
 	}
 
 	/**
+	 * Force LNMODE と疑似BSS/MSS変換を適用する。
+	 * 疑似BSS/MSS変換の可否は、Force LNMODE で破棄する前の譜面側 #LNMODE で判断する。
+	 *
+	 * @param model 譜面データ (本体側の LN モードは ChartInformation.lntype に設定済みであること)
+	 * @param forceLnmode Force LNMODE の設定値
+	 * @param pseudoBssAsBss 疑似BSS/MSS変換が有効か
+	 * @return 疑似BSS/MSS変換の結果
+	 */
+	public static PseudoBssConverter.Result applyLnOptions(BMSModel model, int forceLnmode, boolean pseudoBssAsBss) {
+		final boolean chartChargeNote = PseudoBssConverter.isChartChargeNote(model.getLnmode());
+		applyForceLnmode(model, forceLnmode);
+		return pseudoBssAsBss && !chartChargeNote
+				? PseudoBssConverter.convert(model)
+				: new PseudoBssConverter.Result(0, 0);
+	}
+
+	/**
 	 * Force LNMODE の設定に従って、譜面側の LN 種別を破棄する
 	 *
 	 * @param model 譜面データ (本体側の LN モードは ChartInformation.lntype に設定済みであること)
@@ -380,14 +397,9 @@ public final class PlayerResource {
 			applyLnmode(model, pconfig.getLnmode(model.getMode()));
 		}
 
-		// 疑似BSS/MSS変換の可否は、Force LNMODE で破棄する前の譜面側 #LNMODE で判断する
-		final int chartLnmode = model.getLnmode();
 		if (pconfig != null) {
-			applyForceLnmode(model, pconfig.getForceLnmode());
-		}
-
-		if (pconfig != null && pconfig.isPseudoBssAsBss() && !PseudoBssConverter.isTargetLntype(chartLnmode)) {
-			final PseudoBssConverter.Result converted = PseudoBssConverter.convert(model);
+			final PseudoBssConverter.Result converted =
+					applyLnOptions(model, pconfig.getForceLnmode(), pconfig.isPseudoBssAsBss());
 			if (!converted.isEmpty()) {
 				logger.info("疑似BSS/MSSを変換しました: BSS {} 件, MSS中間ノート {} 件", converted.bss(), converted.mssLinks());
 			}

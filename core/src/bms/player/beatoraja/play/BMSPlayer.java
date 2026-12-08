@@ -588,16 +588,10 @@ public class BMSPlayer extends MainState {
 		final boolean pseudoBssAsBss = resource.getPlayerConfig().isPseudoBssAsBss();
 		final int forceLnmode = resource.getPlayerConfig().getForceLnmode();
 		this.conditionalModifierApplier = m -> {
-			// 分岐後モデルも初回ロード時と同じく、疑似BSS変換の可否は譜面側 #LNMODE で判断した上で、
-			// Force LNMODE 有効時は譜面側の LN 種別を破棄する
-			final boolean chartLnmodeIsCn = PseudoBssConverter.isTargetLntype(m.getLnmode());
-			PlayerResource.applyForceLnmode(m, forceLnmode);
-			// 分岐後モデルはパーサから再構築されるため、初回ロード時と同じく疑似BSS変換を
+			// 分岐後モデルはパーサから再構築されるため、初回ロード時と同じく Force LNMODE と疑似BSS変換を
 			// 譜面オプション適用前に行い、ノーツ数・判定対象を本体モデルと揃える
-			if (pseudoBssAsBss && !chartLnmodeIsCn) {
-				if (!PseudoBssConverter.convert(m).isEmpty()) {
-					resource.recordPseudoBssApplied(m.getLntype());
-				}
+			if (!PlayerResource.applyLnOptions(m, forceLnmode, pseudoBssAsBss).isEmpty()) {
+				resource.recordPseudoBssApplied(m.getLntype());
 			}
 			for (java.util.function.Consumer<BMSModel> step : branchModSteps) {
 				step.accept(m);
