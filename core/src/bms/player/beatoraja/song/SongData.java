@@ -22,6 +22,10 @@ public class SongData implements Validatable, IpfsInformation {
 	public static final SongData[] EMPTY = new SongData[0];
 	
 	public static final int FEATURE_UNDEFINEDLN = 1;
+	/** {@link BMSModel#getValues()} のキー: Force LNMODE で書き換える前の譜面の LN 種別 (feature ビット) */
+	public static final String VALUE_CHART_LN_FEATURE = "forcelnmode.chartLnFeature";
+	/** Force LNMODE の参照元。null の場合は譜面の指定どおりに扱う */
+	private static volatile bms.player.beatoraja.PlayerConfig forceLnmodeConfig;
 	public static final int FEATURE_MINENOTE = 2;
 	public static final int FEATURE_RANDOM = 4;
 	public static final int FEATURE_LONGNOTE = 8;
@@ -218,6 +222,12 @@ public class SongData implements Validatable, IpfsInformation {
 					feature |= FEATURE_MINENOTE;
 				}
 			}
+		}
+		// Force LNMODE で書き換えたモデルでも、feature には譜面本来の LN 種別を保持する
+		// (スコアの参照先は hasUndefinedLongNote() が現在の設定から判断する)
+		final String chartLnFeature = model.getValues().get(VALUE_CHART_LN_FEATURE);
+		if (chartLnFeature != null) {
+			feature = (feature & ~longNoteFeatureMask()) | Integer.parseInt(chartLnFeature);
 		}
 		// 不正検知等の比較用に楽曲長(length)は最終playable notes基準にする
 		length = model.getLastNoteTime();
@@ -432,8 +442,26 @@ public class SongData implements Validatable, IpfsInformation {
 		return (feature & FEATURE_MINENOTE) != 0;
 	}
 
+	/**
+	 * スコアを LN モード別に扱う譜面かどうか。
+	 * 未定義 LN を含む場合に加え、Force LNMODE が譜面指定の LN を書き換える場合も true
+	 */
 	public boolean hasUndefinedLongNote() {
-		return (feature & FEATURE_UNDEFINEDLN) != 0;
+		if ((feature & FEATURE_UNDEFINEDLN) != 0) {
+			return true;
+		}
+		final bms.player.beatoraja.PlayerConfig config = forceLnmodeConfig;
+		return config != null && config.rewritesChartLongNote(this.mode, feature);
+	}
+
+	/** {@link #hasUndefinedLongNote()} が参照する Force LNMODE の設定を指定する */
+	public static void setForceLnmodeConfig(bms.player.beatoraja.PlayerConfig config) {
+		forceLnmodeConfig = config;
+	}
+
+	/** feature のうち LN 種別を表すビット */
+	public static int longNoteFeatureMask() {
+		return FEATURE_UNDEFINEDLN | FEATURE_LONGNOTE | FEATURE_CHARGENOTE | FEATURE_HELLCHARGENOTE | FEATURE_HELLLONGNOTE;
 	}
 
 	public boolean hasLongNote() {

@@ -5,6 +5,7 @@ import bms.model.ChartInformation;
 import bms.model.LongNote;
 import bms.model.Mode;
 import bms.model.TimeLine;
+import bms.player.beatoraja.song.SongData;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -121,5 +122,33 @@ class ForceLnmodeTest {
         PlayerConfig config = json.fromJson(PlayerConfig.class, "{\"forceLnmodeType\":9}");
         config.validate();
         assertEquals(PlayerConfig.FORCE_LNMODE_LN_TO_CN, config.getForceLnmode());
+    }
+
+    /** 書き換えたモデルから作った SongData も譜面本来の LN 種別を保持し、スコアの参照先は設定に従う */
+    @Test
+    void rewrittenChartUsesPlayerLnmodeSlotAndKeepsOriginalFeature() {
+        PlayerConfig config = new PlayerConfig();
+        config.validate();
+        config.setLnmode(Mode.BEAT_7K, BMSModel.LNTYPE_CHARGENOTE);
+        LongNote[] notes = new LongNote[2];
+        BMSModel model = chart(BMSModel.LNTYPE_CHARGENOTE, LongNote.TYPE_LONGNOTE, LongNote.TYPE_LONGNOTE, notes);
+        model.setWavList(new String[0]);
+        PlayerResource.applyForceLnmode(model, PlayerConfig.FORCE_LNMODE_LN_TO_CN);
+        assertTrue(model.containsUndefinedLongNote(), "スコアは本体の LN モードの枠に保存される");
+
+        SongData song = new SongData(model, false, false);
+        assertEquals(SongData.FEATURE_LONGNOTE, song.getFeature() & SongData.longNoteFeatureMask());
+        try {
+            SongData.setForceLnmodeConfig(config);
+            assertFalse(song.hasUndefinedLongNote(), "OFF");
+            config.setForceLnmode(PlayerConfig.FORCE_LNMODE_LN_TO_CN);
+            assertTrue(song.hasUndefinedLongNote(), "LN TO CN/HCN");
+            config.setLnmode(Mode.BEAT_7K, BMSModel.LNTYPE_LONGNOTE);
+            assertFalse(song.hasUndefinedLongNote(), "本体が LN なら書き換えない");
+            config.setForceLnmode(PlayerConfig.FORCE_LNMODE_ALWAYS);
+            assertTrue(song.hasUndefinedLongNote(), "ALWAYS");
+        } finally {
+            SongData.setForceLnmodeConfig(null);
+        }
     }
 }

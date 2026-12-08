@@ -160,6 +160,7 @@ public final class PlayerResource {
 	private double failMeasure = Double.NaN;
 
 	public PlayerResource(AudioDriver audio, Config config, PlayerConfig pconfig, BMSLoudnessAnalyzer loudnessAnalyzer) {
+		SongData.setForceLnmodeConfig(pconfig);
 		this.config = config;
 		this.pconfig = pconfig;
 		this.bmsresource = new BMSResource(audio, config, pconfig);
@@ -291,6 +292,9 @@ public final class PlayerResource {
 		}
 	}
 
+	/** {@link BMSModel#getValues()} のキー: Force LNMODE で書き換える前の譜面の #LNMODE */
+	private static final String VALUE_CHART_LNMODE = "forcelnmode.chartLnmode";
+
 	/**
 	 * Force LNMODE と疑似BSS/MSS変換を適用する。
 	 * 疑似BSS/MSS変換の可否は、Force LNMODE で破棄する前の譜面側 #LNMODE で判断する。
@@ -301,7 +305,10 @@ public final class PlayerResource {
 	 * @return 疑似BSS/MSS変換の結果
 	 */
 	public static PseudoBssConverter.Result applyLnOptions(BMSModel model, int forceLnmode, boolean pseudoBssAsBss) {
-		final boolean chartChargeNote = PseudoBssConverter.isChartChargeNote(model.getLnmode());
+		// 分岐後モデルは書き換え済みの本体モデルから作られるが values を引き継ぐため、譜面本来の値はそちらで保持する
+		final String chartLnmode = model.getValues().computeIfAbsent(VALUE_CHART_LNMODE,
+				key -> String.valueOf(model.getLnmode()));
+		final boolean chartChargeNote = PseudoBssConverter.isChartChargeNote(Integer.parseInt(chartLnmode));
 		applyForceLnmode(model, forceLnmode);
 		return pseudoBssAsBss && !chartChargeNote
 				? PseudoBssConverter.convert(model)
@@ -315,12 +322,34 @@ public final class PlayerResource {
 	 * @param forceLnmode {@link PlayerConfig#FORCE_LNMODE_OFF} / {@link PlayerConfig#FORCE_LNMODE_ALWAYS} / {@link PlayerConfig#FORCE_LNMODE_LN_TO_CN}
 	 */
 	public static void applyForceLnmode(BMSModel model, int forceLnmode) {
+		if (forceLnmode != PlayerConfig.FORCE_LNMODE_OFF) {
+			model.getValues().putIfAbsent(SongData.VALUE_CHART_LN_FEATURE, String.valueOf(longNoteFeature(model)));
+		}
 		if (forceLnmode == PlayerConfig.FORCE_LNMODE_ALWAYS) {
 			clearChartLnmode(model);
 		} else if (forceLnmode == PlayerConfig.FORCE_LNMODE_LN_TO_CN
 				&& PseudoBssConverter.isTargetLntype(model.getLntype())) {
 			clearChartLnTypes(model, LongNote.TYPE_LONGNOTE, LongNote.TYPE_HELLLONGNOTE);
 		}
+	}
+
+	/** 譜面のノーツが持つ LN 種別を {@link SongData} の feature ビットで返す */
+	private static int longNoteFeature(BMSModel model) {
+		int feature = 0;
+		for (TimeLine tl : model.getAllTimeLines()) {
+			for (int i = 0; i < tl.getLaneCount(); i++) {
+				if (tl.getNote(i) instanceof LongNote ln && !ln.isDummy()) {
+					feature |= switch (ln.getType()) {
+						case LongNote.TYPE_LONGNOTE -> SongData.FEATURE_LONGNOTE;
+						case LongNote.TYPE_CHARGENOTE -> SongData.FEATURE_CHARGENOTE;
+						case LongNote.TYPE_HELLCHARGENOTE -> SongData.FEATURE_HELLCHARGENOTE;
+						case LongNote.TYPE_HELLLONGNOTE -> SongData.FEATURE_HELLLONGNOTE;
+						default -> SongData.FEATURE_UNDEFINEDLN;
+					};
+				}
+			}
+		}
+		return feature;
 	}
 
 	/**

@@ -99,6 +99,16 @@ class PseudoBssConverterTest {
     }
 
     @Test
+    void branchedModelDecidesByOriginalChartLnmode() {
+        BMSModel base = decode(BMSModel.LNTYPE_CHARGENOTE, pseudoBssWithLnmode(LongNote.TYPE_CHARGENOTE));
+        PlayerResource.applyLnOptions(base, PlayerConfig.FORCE_LNMODE_ALWAYS, true);
+        BMSModel branched = decode(BMSModel.LNTYPE_CHARGENOTE, pseudoBss());
+        branched.getValues().putAll(base.getValues());
+
+        assertTrue(PlayerResource.applyLnOptions(branched, PlayerConfig.FORCE_LNMODE_ALWAYS, true).isEmpty());
+    }
+
+    @Test
     void convertsPseudoBssInChargeNoteMode() {
         BMSModel model = decode(BMSModel.LNTYPE_CHARGENOTE, pseudoBss());
         int before = model.getTotalNotes();
