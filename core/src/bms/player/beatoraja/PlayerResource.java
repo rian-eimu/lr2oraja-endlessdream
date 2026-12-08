@@ -160,7 +160,7 @@ public final class PlayerResource {
 	private double failMeasure = Double.NaN;
 
 	public PlayerResource(AudioDriver audio, Config config, PlayerConfig pconfig, BMSLoudnessAnalyzer loudnessAnalyzer) {
-		SongData.setForceLnmodeConfig(pconfig);
+		ScoreLnmode.setPlayerConfig(pconfig);
 		this.config = config;
 		this.pconfig = pconfig;
 		this.bmsresource = new BMSResource(audio, config, pconfig);
@@ -323,7 +323,7 @@ public final class PlayerResource {
 	 */
 	public static void applyForceLnmode(BMSModel model, int forceLnmode) {
 		if (forceLnmode != PlayerConfig.FORCE_LNMODE_OFF) {
-			model.getValues().putIfAbsent(SongData.VALUE_CHART_LN_FEATURE, String.valueOf(longNoteFeature(model)));
+			model.getValues().putIfAbsent(SongData.VALUE_CHART_LN_FEATURE, String.valueOf(ScoreLnmode.feature(model)));
 		}
 		if (forceLnmode == PlayerConfig.FORCE_LNMODE_ALWAYS) {
 			clearChartLnmode(model);
@@ -331,25 +331,6 @@ public final class PlayerResource {
 				&& PseudoBssConverter.isTargetLntype(model.getLntype())) {
 			clearChartLnTypes(model, LongNote.TYPE_LONGNOTE, LongNote.TYPE_HELLLONGNOTE);
 		}
-	}
-
-	/** 譜面のノーツが持つ LN 種別を {@link SongData} の feature ビットで返す */
-	private static int longNoteFeature(BMSModel model) {
-		int feature = 0;
-		for (TimeLine tl : model.getAllTimeLines()) {
-			for (int i = 0; i < tl.getLaneCount(); i++) {
-				if (tl.getNote(i) instanceof LongNote ln && !ln.isDummy()) {
-					feature |= switch (ln.getType()) {
-						case LongNote.TYPE_LONGNOTE -> SongData.FEATURE_LONGNOTE;
-						case LongNote.TYPE_CHARGENOTE -> SongData.FEATURE_CHARGENOTE;
-						case LongNote.TYPE_HELLCHARGENOTE -> SongData.FEATURE_HELLCHARGENOTE;
-						case LongNote.TYPE_HELLLONGNOTE -> SongData.FEATURE_HELLLONGNOTE;
-						default -> SongData.FEATURE_UNDEFINEDLN;
-					};
-				}
-			}
-		}
-		return feature;
 	}
 
 	/**

@@ -1,5 +1,6 @@
 package bms.player.beatoraja.select.bar;
 
+import bms.player.beatoraja.ScoreLnmode;
 import java.util.Arrays;
 import java.util.List;
 import java.util.ArrayList;
@@ -199,8 +200,8 @@ public class ContextMenuBar extends DirectoryBar {
 
         for (int i = 0; i < MusicSelector.REPLAY; ++i) {
             boolean replayExists = selector.main.getPlayDataAccessor().existsReplayData(
-                song.getSha256(), song.hasUndefinedLongNote(),
-                selector.main.getPlayerConfig().getLnmode(song.getMode()), i);
+                song.getSha256(), true,
+                ScoreLnmode.of(song, selector.main.getPlayerConfig().getLnmode(song.getMode())), i);
             if (!replayExists) { continue; }
             final int replayIndex = i;
             var replay = new FunctionBar((selector, self) -> {

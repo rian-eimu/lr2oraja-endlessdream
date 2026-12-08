@@ -124,31 +124,61 @@ class ForceLnmodeTest {
         assertEquals(PlayerConfig.FORCE_LNMODE_LN_TO_CN, config.getForceLnmode());
     }
 
-    /** 書き換えたモデルから作った SongData も譜面本来の LN 種別を保持し、スコアの参照先は設定に従う */
-    @Test
-    void rewrittenChartUsesPlayerLnmodeSlotAndKeepsOriginalFeature() {
+    private static PlayerConfig config(int force, int lnmode) {
         PlayerConfig config = new PlayerConfig();
         config.validate();
-        config.setLnmode(Mode.BEAT_7K, BMSModel.LNTYPE_CHARGENOTE);
-        LongNote[] notes = new LongNote[2];
-        BMSModel model = chart(BMSModel.LNTYPE_CHARGENOTE, LongNote.TYPE_LONGNOTE, LongNote.TYPE_LONGNOTE, notes);
-        model.setWavList(new String[0]);
-        PlayerResource.applyForceLnmode(model, PlayerConfig.FORCE_LNMODE_LN_TO_CN);
-        assertTrue(model.containsUndefinedLongNote(), "スコアは本体の LN モードの枠に保存される");
+        config.setLnmode(Mode.BEAT_7K, lnmode);
+        config.setForceLnmode(force);
+        return config;
+    }
 
-        SongData song = new SongData(model, false, false);
-        assertEquals(SongData.FEATURE_LONGNOTE, song.getFeature() & SongData.longNoteFeatureMask());
+    /** 曲データから決める枠と、読み込んだ譜面から決める枠が、実際にプレイした LN の種類で一致する */
+    @Test
+    void scoreSlotIsPlayedLnTypeWhenForced() {
+        final int off = PlayerConfig.FORCE_LNMODE_OFF;
+        final int always = PlayerConfig.FORCE_LNMODE_ALWAYS;
+        final int lnToCn = PlayerConfig.FORCE_LNMODE_LN_TO_CN;
+        // { force, 本体の LN モード, 譜面の LN 種別 (0:指定なし), 期待する枠 }
+        final int[][] cases = {
+                { off, 2, 0, 2 }, { off, 2, 2, 0 }, { off, 2, 3, 0 },
+                { always, 0, 2, 0 }, { always, 1, 2, 1 }, { always, 2, 1, 2 }, { always, 3, 3, 3 },
+                { lnToCn, 1, 1, 1 }, { lnToCn, 2, 4, 2 }, { lnToCn, 1, 2, 1 }, { lnToCn, 1, 3, 2 }, { lnToCn, 2, 2, 1 },
+                { lnToCn, 0, 1, 0 }, { lnToCn, 0, 2, 1 }, { lnToCn, 0, 3, 2 }, { lnToCn, 3, 4, 3 }, { lnToCn, 3, 0, 3 },
+        };
         try {
-            SongData.setForceLnmodeConfig(config);
-            assertFalse(song.hasUndefinedLongNote(), "OFF");
-            config.setForceLnmode(PlayerConfig.FORCE_LNMODE_LN_TO_CN);
-            assertTrue(song.hasUndefinedLongNote(), "LN TO CN/HCN");
-            config.setLnmode(Mode.BEAT_7K, BMSModel.LNTYPE_LONGNOTE);
-            assertFalse(song.hasUndefinedLongNote(), "本体が LN なら書き換えない");
-            config.setForceLnmode(PlayerConfig.FORCE_LNMODE_ALWAYS);
-            assertTrue(song.hasUndefinedLongNote(), "ALWAYS");
+            for (int[] c : cases) {
+                final String name = java.util.Arrays.toString(c);
+                ScoreLnmode.setPlayerConfig(config(c[0], c[1]));
+                LongNote[] notes = new LongNote[2];
+                BMSModel model = chart(c[1], c[2], c[2], notes);
+                model.setWavList(new String[0]);
+                SongData original = new SongData(model, false, false);
+                assertEquals(c[3], ScoreLnmode.of(original, c[1]), "曲データ " + name);
+
+                PlayerResource.applyForceLnmode(model, c[0]);
+                assertEquals(c[3], ScoreLnmode.of(model, c[1]), "譜面 " + name);
+                SongData reloaded = new SongData(model, false, false);
+                assertEquals(c[3], ScoreLnmode.of(reloaded, c[1]), "読み込み後の曲データ " + name);
+            }
         } finally {
-            SongData.setForceLnmodeConfig(null);
+            ScoreLnmode.setPlayerConfig(null);
+        }
+    }
+
+    /** コマンドフォルダの SQL 式が、Java 側の枠の決定と一致する */
+    @Test
+    void sqlExpressionMatchesScoreSlot() throws Exception {
+        Class.forName("org.sqlite.JDBC");
+        try (java.sql.Connection connection = java.sql.DriverManager.getConnection("jdbc:sqlite::memory:");
+                java.sql.Statement statement = connection.createStatement()) {
+            statement.execute("CREATE TABLE song (mode INTEGER, feature INTEGER)");
+            statement.execute("INSERT INTO song VALUES (7, " + SongData.FEATURE_CHARGENOTE + ")");
+            PlayerConfig config = config(PlayerConfig.FORCE_LNMODE_LN_TO_CN, BMSModel.LNTYPE_LONGNOTE);
+            String sql = ScoreLnmode.sqlExpression(config, "0", java.util.List.of(7, 14));
+            try (java.sql.ResultSet result = statement.executeQuery("SELECT " + sql + " FROM song")) {
+                assertTrue(result.next());
+                assertEquals(BMSModel.LNTYPE_CHARGENOTE, result.getInt(1));
+            }
         }
     }
 }

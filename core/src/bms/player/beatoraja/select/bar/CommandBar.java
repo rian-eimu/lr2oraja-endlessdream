@@ -1,7 +1,6 @@
 package bms.player.beatoraja.select.bar;
 
-import bms.player.beatoraja.song.SongData;
-import bms.model.BMSModel;
+import bms.player.beatoraja.ScoreLnmode;
 import java.io.File;
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -71,23 +70,6 @@ public class CommandBar extends DirectoryBar {
         return sb.toString();
     }
 
-    /**
-     * スコアを LN モード別に扱う楽曲かを判定する SQL 式 ({@link bms.player.beatoraja.song.SongData#hasUndefinedLongNote()} と同じ条件)
-     */
-    static String undefinedLnSqlExpression(PlayerConfig config) {
-        final int undefined = SongData.FEATURE_UNDEFINEDLN;
-        if (config.getForceLnmode() == PlayerConfig.FORCE_LNMODE_ALWAYS) {
-            return "(song.feature & " + SongData.longNoteFeatureMask() + ") != 0";
-        }
-        if (config.getForceLnmode() == PlayerConfig.FORCE_LNMODE_LN_TO_CN) {
-            return "((song.feature & " + undefined + ") != 0 OR ((song.feature & "
-                    + (SongData.FEATURE_LONGNOTE | SongData.FEATURE_HELLLONGNOTE) + ") != 0 AND "
-                    + lnmodeSqlExpression(config) + " IN (" + BMSModel.LNTYPE_CHARGENOTE + ", "
-                    + BMSModel.LNTYPE_HELLCHARGENOTE + ")))";
-        }
-        return "(song.feature & " + undefined + ") != 0";
-    }
-
     private String getEffectiveSql(MainController main) {
         String effectiveSql = sql;
         if (effectiveSql.contains("score.") || effectiveSql.contains("scorelog.")) {
@@ -106,10 +88,14 @@ public class CommandBar extends DirectoryBar {
             String condition = effectiveSql.substring(0, splitIdx).trim();
             String orderLimit = effectiveSql.substring(splitIdx).trim();
             
-            final String undefinedLn = undefinedLnSqlExpression(main.getPlayerConfig());
-            condition = "(" + condition + ") AND score.mode = (CASE WHEN " + undefinedLn + " THEN " + lnmode + " ELSE 0 END)";
+            final Set<Integer> modeIds = new LinkedHashSet<>();
+            for (Mode mode : Mode.values()) {
+                modeIds.add(mode.id);
+            }
+            final String slot = ScoreLnmode.sqlExpression(main.getPlayerConfig(), lnmode, modeIds);
+            condition = "(" + condition + ") AND score.mode = " + slot;
             if (sql.contains("scorelog.")) {
-                condition += " AND (scorelog.sha256 IS NULL OR scorelog.mode = (CASE WHEN " + undefinedLn + " THEN " + lnmode + " ELSE 0 END))";
+                condition += " AND (scorelog.sha256 IS NULL OR scorelog.mode = " + slot + ")";
             }
             effectiveSql = condition + " " + orderLimit;
         }

@@ -1093,24 +1093,6 @@ public final class PlayerConfig {
 		this.forcedcnendings = forcedcnendings;
 	}
 
-	/**
-	 * Force LNMODE が、譜面指定の LN 種別を本体側の LN モードへ書き換えるかどうか
-	 *
-	 * @param modeId 譜面のモードID
-	 * @param feature 譜面本来の {@link SongData#getFeature()}
-	 */
-	public boolean rewritesChartLongNote(int modeId, int feature) {
-		if (forceLnmodeType == FORCE_LNMODE_ALWAYS) {
-			return (feature & SongData.longNoteFeatureMask() & ~SongData.FEATURE_UNDEFINEDLN) != 0;
-		}
-		if (forceLnmodeType == FORCE_LNMODE_LN_TO_CN
-				&& (feature & (SongData.FEATURE_LONGNOTE | SongData.FEATURE_HELLLONGNOTE)) != 0) {
-			final int lnmode = getLnmode(modeId);
-			return lnmode == BMSModel.LNTYPE_CHARGENOTE || lnmode == BMSModel.LNTYPE_HELLCHARGENOTE;
-		}
-		return false;
-	}
-
 	public int getForceLnmode() {
 		return forceLnmodeType;
 	}
