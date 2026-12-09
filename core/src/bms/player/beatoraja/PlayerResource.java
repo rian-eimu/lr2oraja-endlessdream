@@ -148,6 +148,10 @@ public final class PlayerResource {
 	private boolean forceNoIRSend;
 	private boolean keystrokeIRSendAllowed = true;
 	private boolean pseudoBssOptionEnabled;
+	/**
+	 * 疑似BSS/MSS変換の有無の上書き。リプレイ再生時に記録時の値を使うために設定する。null のときは設定値に従う。
+	 */
+	private Boolean pseudoBssOverride;
 	private boolean pseudoBssApplied;
 	private boolean[] courseStagePseudoBssApplied;
 	private int[] courseStageLntypes;
@@ -160,6 +164,7 @@ public final class PlayerResource {
 	private double failMeasure = Double.NaN;
 
 	public PlayerResource(AudioDriver audio, Config config, PlayerConfig pconfig, BMSLoudnessAnalyzer loudnessAnalyzer) {
+		ScoreLnmode.setPlayerConfig(pconfig);
 		this.config = config;
 		this.pconfig = pconfig;
 		this.bmsresource = new BMSResource(audio, config, pconfig);
@@ -195,6 +200,7 @@ public final class PlayerResource {
 		// TODO play mode, リプレイデータでの読み込み分岐をここで行う
 		this.mode = mode;
 		replay = new ReplayData();
+		pseudoBssOverride = null;
 		chartResource = SongResources.fromPath(f);
 		model = loadBMSModel(chartResource);
 		if (model == null) {
@@ -204,7 +210,7 @@ public final class PlayerResource {
 		if (model.getAllTimeLines().length == 0) {
 			return false;
 		}
-		pseudoBssOptionEnabled = pconfig != null && pconfig.isPseudoBssAsBss();
+		pseudoBssOptionEnabled = isPseudoBssEffective();
 		setPseudoBssApplied(model.getLntype(), PseudoBssConverter.isConverted(model));
 
 		if (this.songdata != null && (model.getBackbmp() == null || model.getBackbmp().length() == 0)) {
@@ -271,6 +277,98 @@ public final class PlayerResource {
 				: new ChartInformation(info.path, lnmode, info.selectedRandoms));
 	}
 
+	/**
+	 * 譜面側で指定された LN 種別 (#LNMODE / bmson の LN 種別) を破棄し、
+	 * 全ての LN を本体設定の LN モード (ChartInformation.lntype) に従わせる
+	 *
+	 * @param model 譜面データ
+	 */
+	public static void clearChartLnmode(BMSModel model) {
+		model.setLnmode(LongNote.TYPE_UNDEFINED);
+		for (TimeLine tl : model.getAllTimeLines()) {
+			for (int i = 0; i < tl.getLaneCount(); i++) {
+				if (tl.getNote(i) instanceof LongNote ln) {
+					ln.setType(LongNote.TYPE_UNDEFINED);
+				}
+				if (tl.getHiddenNote(i) instanceof LongNote ln) {
+					ln.setType(LongNote.TYPE_UNDEFINED);
+				}
+			}
+		}
+	}
+
+	/** {@link BMSModel#getValues()} のキー: Force LNMODE で書き換える前の譜面の #LNMODE */
+	private static final String VALUE_CHART_LNMODE = "forcelnmode.chartLnmode";
+
+	/**
+	 * Force LNMODE と疑似BSS/MSS変換を適用する。
+	 * 疑似BSS/MSS変換の可否は、Force LNMODE で破棄する前の譜面側 #LNMODE で判断する。
+	 *
+	 * @param model 譜面データ (本体側の LN モードは ChartInformation.lntype に設定済みであること)
+	 * @param forceLnmode Force LNMODE の設定値
+	 * @param pseudoBssAsBss 疑似BSS/MSS変換が有効か
+	 * @return 疑似BSS/MSS変換の結果
+	 */
+	public static PseudoBssConverter.Result applyLnOptions(BMSModel model, int forceLnmode, boolean pseudoBssAsBss) {
+		// 分岐後モデルは書き換え済みの本体モデルから作られるが values を引き継ぐため、譜面本来の値はそちらで保持する
+		final String chartLnmode = model.getValues().computeIfAbsent(VALUE_CHART_LNMODE,
+				key -> String.valueOf(model.getLnmode()));
+		final boolean chartChargeNote = PseudoBssConverter.isChartChargeNote(Integer.parseInt(chartLnmode));
+		applyForceLnmode(model, forceLnmode);
+		final PseudoBssConverter.Result result = pseudoBssAsBss && !chartChargeNote
+				? PseudoBssConverter.convert(model)
+				: new PseudoBssConverter.Result(0, 0);
+		model.getValues().put(ScoreLnmode.VALUE_SCORE_LN_FEATURE, String.valueOf(ScoreLnmode.feature(model)));
+		return result;
+	}
+
+	/**
+	 * Force LNMODE の設定に従って、譜面側の LN 種別を破棄する
+	 *
+	 * @param model 譜面データ (本体側の LN モードは ChartInformation.lntype に設定済みであること)
+	 * @param forceLnmode {@link PlayerConfig#FORCE_LNMODE_OFF} / {@link PlayerConfig#FORCE_LNMODE_ALWAYS} / {@link PlayerConfig#FORCE_LNMODE_LN_TO_CN}
+	 */
+	public static void applyForceLnmode(BMSModel model, int forceLnmode) {
+		if (forceLnmode != PlayerConfig.FORCE_LNMODE_OFF) {
+			model.getValues().putIfAbsent(SongData.VALUE_CHART_LN_FEATURE, String.valueOf(ScoreLnmode.feature(model)));
+		}
+		if (forceLnmode == PlayerConfig.FORCE_LNMODE_ALWAYS) {
+			clearChartLnmode(model);
+		} else if (forceLnmode == PlayerConfig.FORCE_LNMODE_LN_TO_CN
+				&& PseudoBssConverter.isTargetLntype(model.getLntype())) {
+			clearChartLnTypes(model, LongNote.TYPE_LONGNOTE, LongNote.TYPE_HELLLONGNOTE);
+		}
+	}
+
+	/**
+	 * 譜面側で指定された LN 種別のうち、指定した種別だけを破棄して本体設定の LN モードに従わせる。
+	 * それ以外の種別 (CN/HCN など) は譜面側の指定を維持する。
+	 */
+	private static void clearChartLnTypes(BMSModel model, int... types) {
+		if (containsType(types, model.getLnmode())) {
+			model.setLnmode(LongNote.TYPE_UNDEFINED);
+		}
+		for (TimeLine tl : model.getAllTimeLines()) {
+			for (int i = 0; i < tl.getLaneCount(); i++) {
+				if (tl.getNote(i) instanceof LongNote ln && containsType(types, ln.getType())) {
+					ln.setType(LongNote.TYPE_UNDEFINED);
+				}
+				if (tl.getHiddenNote(i) instanceof LongNote ln && containsType(types, ln.getType())) {
+					ln.setType(LongNote.TYPE_UNDEFINED);
+				}
+			}
+		}
+	}
+
+	private static boolean containsType(int[] types, int type) {
+		for (int t : types) {
+			if (t == type) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	public BMSModel loadBMSModel(Path f, int lnmode) {
 		return loadBMSModel(SongResources.fromPath(f), lnmode);
 	}
@@ -316,8 +414,9 @@ public final class PlayerResource {
 			applyLnmode(model, pconfig.getLnmode(model.getMode()));
 		}
 
-		if (pconfig != null && pconfig.isPseudoBssAsBss()) {
-			final PseudoBssConverter.Result converted = PseudoBssConverter.convert(model);
+		if (pconfig != null) {
+			final PseudoBssConverter.Result converted =
+					applyLnOptions(model, pconfig.getForceLnmode(), isPseudoBssEffective());
 			if (!converted.isEmpty()) {
 				logger.info("疑似BSS/MSSを変換しました: BSS {} 件, MSS中間ノート {} 件", converted.bss(), converted.mssLinks());
 			}
@@ -443,7 +542,7 @@ public final class PlayerResource {
 		}
 		course = models.toArray(BMSModel.class);
 		courseOrgmode = course.length > 0 ? course[0].getMode() : null;
-		pseudoBssOptionEnabled = pconfig != null && pconfig.isPseudoBssAsBss();
+		pseudoBssOptionEnabled = isPseudoBssEffective();
 		courseStagePseudoBssApplied = new boolean[course.length];
 		courseStageLntypes = new int[course.length];
 		for (int i = 0; i < course.length; i++) {
@@ -536,8 +635,42 @@ public final class PlayerResource {
 		clear();
 		tablename = name;
 		tablelevel = lev;
-		pseudoBssOptionEnabled = pconfig != null && pconfig.isPseudoBssAsBss();
+		pseudoBssOptionEnabled = isPseudoBssEffective();
 		pseudoBssApplied = PseudoBssConverter.isConverted(model);
+	}
+
+	/**
+	 * 現在の譜面読み込み・判定で使う疑似BSS/MSS変換の有無を返す。
+	 * リプレイ再生中は記録時の値 ({@link #setPseudoBssOverride})、それ以外は設定値。
+	 */
+	public boolean isPseudoBssEffective() {
+		return pseudoBssOverride != null ? pseudoBssOverride : pconfig != null && pconfig.isPseudoBssAsBss();
+	}
+
+	/**
+	 * 疑似BSS/MSS変換の有無を上書きする (null で設定値に戻す)。
+	 * 読み込み済みの譜面の変換状態と食い違う場合は譜面を読み直し、読み直した譜面を返す。
+	 *
+	 * @param override 変換の有無 (null で設定値に従う)
+	 * @return 現在の譜面 (読み直した場合は新しい譜面)
+	 */
+	public BMSModel setPseudoBssOverride(Boolean override) {
+		pseudoBssOverride = override;
+		// 変換なしに切り替える場合、読み込み済みの譜面で何も変換されていなければ結果は同じなので読み直さない
+		// (#CONDITIONAL の分岐後の変換と MSS 判定は isPseudoBssEffective() を見るため、ここで読み直さなくてよい)
+		final boolean needsReload = isPseudoBssEffective() != pseudoBssOptionEnabled
+				&& (isPseudoBssEffective() || PseudoBssConverter.isConverted(model));
+		if (model != null && needsReload) {
+			final BMSModel reloaded = loadBMSModel(model.getRandom());
+			if (reloaded != null) {
+				model = reloaded;
+				setPseudoBssApplied(model.getLntype(), PseudoBssConverter.isConverted(model));
+			}
+		}
+		if (model != null) {
+			pseudoBssOptionEnabled = isPseudoBssEffective();
+		}
+		return model;
 	}
 
 	/**

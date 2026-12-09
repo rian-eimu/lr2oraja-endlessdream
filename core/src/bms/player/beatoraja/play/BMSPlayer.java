@@ -232,6 +232,11 @@ public class BMSPlayer extends MainState {
 			}
 		}
 
+		// リプレイ再生時は、設定値ではなく記録時の疑似BSS/MSS変換の有無で譜面を読み込む
+		// (読み込み済みの譜面と食い違う場合は読み直す)。それ以外は設定値に戻す
+		this.model = resource.setPseudoBssOverride(
+				autoplay.mode == BMSPlayerMode.Mode.REPLAY && replay != null ? replay.pseudoBss : null);
+
 		boolean score = true;
 		boolean forceNoIRSend = false;
 		boolean disallowKeystrokeIRSend = false;
@@ -585,14 +590,13 @@ public class BMSPlayer extends MainState {
 		resource.setUpdateCourseScore(resource.isUpdateCourseScore() && score);
 		resource.setForceNoIRSend(forceNoIRSend);
 		resource.setKeystrokeIRSendAllowed(!forceNoIRSend && !disallowKeystrokeIRSend);
-		final boolean pseudoBssAsBss = resource.getPlayerConfig().isPseudoBssAsBss();
+		final boolean pseudoBssAsBss = resource.isPseudoBssEffective();
+		final int forceLnmode = resource.getPlayerConfig().getForceLnmode();
 		this.conditionalModifierApplier = m -> {
-			// 分岐後モデルはパーサから再構築されるため、初回ロード時と同じく疑似BSS変換を
+			// 分岐後モデルはパーサから再構築されるため、初回ロード時と同じく Force LNMODE と疑似BSS変換を
 			// 譜面オプション適用前に行い、ノーツ数・判定対象を本体モデルと揃える
-			if (pseudoBssAsBss) {
-				if (!PseudoBssConverter.convert(m).isEmpty()) {
-					resource.recordPseudoBssApplied(m.getLntype());
-				}
+			if (!PlayerResource.applyLnOptions(m, forceLnmode, pseudoBssAsBss).isEmpty()) {
+				resource.recordPseudoBssApplied(m.getLntype());
 			}
 			for (java.util.function.Consumer<BMSModel> step : branchModSteps) {
 				step.accept(m);
@@ -1302,6 +1306,7 @@ public class BMSPlayer extends MainState {
 		replay.randomoption2seed = playinfo.randomoption2seed;
 		replay.doubleoption = playinfo.doubleoption;
 		replay.config = replayConfig;
+		replay.pseudoBss = resource.isPseudoBssApplied();
 
 		score.setPassnotes(judge.getPastNotes());
 		score.setMinbp(score.getEbd() + score.getLbd() + score.getEpr() + score.getLpr() + score.getEms() + score.getLms() + resource.getSongdata().getNotes() - judge.getPastNotes());

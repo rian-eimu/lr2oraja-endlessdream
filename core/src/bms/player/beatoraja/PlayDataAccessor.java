@@ -1,5 +1,6 @@
 package bms.player.beatoraja;
 
+import java.util.function.Function;
 import java.nio.charset.StandardCharsets;
 
 import java.io.*;
@@ -155,8 +156,7 @@ public final class PlayDataAccessor {
 	 */
 	public ScoreData readScoreData(BMSModel model, int lnmode) {
 		String hash = model.getSHA256();
-		boolean ln = model.containsUndefinedLongNote();
-		return readScoreData(hash, ln, lnmode);
+		return readScoreData(hash, true, ScoreLnmode.of(model, lnmode));
 	}
 
 	/**
@@ -213,11 +213,11 @@ public final class PlayDataAccessor {
 		if (newscore == null) {
 			return;
 		}
-		ScoreData score = scoredb.getScoreData(hash, model.containsUndefinedLongNote() ? lnmode : 0);
+		ScoreData score = scoredb.getScoreData(hash, ScoreLnmode.of(model, lnmode));
 
 		if (score == null) {
 			score = new ScoreData();
-			score.setMode(model.containsUndefinedLongNote() ? lnmode : 0);
+			score.setMode(ScoreLnmode.of(model, lnmode));
 		}
 		score.setSha256(hash);
 		if (updateScore) {
@@ -353,12 +353,10 @@ public final class PlayDataAccessor {
 	public ScoreData readScoreData(BMSModel[] models, int lnmode, int option,
 			CourseData.CourseDataConstraint[] constraint) {
 		String[] hash = new String[models.length];
-		boolean ln = false;
 		for (int i = 0; i < models.length; i++) {
 			hash[i] = models[i].getSHA256();
-			ln |= models[i].containsUndefinedLongNote();
 		}
-		return readScoreData(hash, ln, lnmode, option, constraint);
+		return readScoreData(hash, true, ScoreLnmode.of(models, lnmode), option, constraint);
 	}
 
 	public ScoreData readScoreData(String[] hashes, boolean ln, int lnmode, int option,
@@ -377,11 +375,9 @@ public final class PlayDataAccessor {
 			CourseData.CourseDataConstraint[] constraint, boolean updateScore) {
 		String hash = "";
 		int totalnotes = 0;
-		boolean ln = false;
 		for (BMSModel model : models) {
 			hash += model.getSHA256();
 			totalnotes += model.getTotalNotes();
-			ln |= model.containsUndefinedLongNote();
 		}
 		if (newscore == null) {
 			return;
@@ -419,11 +415,11 @@ public final class PlayDataAccessor {
 				break;
 			}
 		}
-		ScoreData score = scoredb.getScoreData(hash, (ln ? lnmode : 0) + option * 10 + hispeed * 100 + judge * 1000 + gauge * 10000);
+		ScoreData score = scoredb.getScoreData(hash, ScoreLnmode.of(models, lnmode) + option * 10 + hispeed * 100 + judge * 1000 + gauge * 10000);
 
 		if (score == null) {
 			score = new ScoreData();
-			score.setMode((ln ? lnmode : 0) + option * 10 + hispeed * 100 + judge * 1000 + gauge * 10000);
+			score.setMode(ScoreLnmode.of(models, lnmode) + option * 10 + hispeed * 100 + judge * 1000 + gauge * 10000);
 		}
 		score.setSha256(hash);
 		score.setNotes(totalnotes);
@@ -510,8 +506,50 @@ public final class PlayDataAccessor {
 		return log;
 	}
 
+	/**
+	 * 譜面側が CN / HCN を指定している曲の枠 0 のスコアを、枠 1 / 2 へ複写する。
+	 * <p>
+	 * Force LNMODE が OFF のときの記録は枠 0 にあるが、有効時は実際の LN の種類の枠を参照するため。
+	 * 枠 0 は残し、複写先に記録がある場合は上書きしない。
+	 * ノーツ数が譜面と合わない記録 (ALWAYS で LN としてプレイしたもの等) は複写しない。
+	 *
+	 * @param songsByHash sha256 の配列から曲データを返す関数
+	 * @return 複写した件数
+	 */
+	public int copyDefinedChargeNoteScores(Function<String[], SongData[]> songsByHash) {
+		final Map<String, ScoreData> sources = new HashMap<>();
+		final List<ScoreData> slot0 = scoredb.getScoreDatas("mode = 0");
+		if (slot0 == null) {
+			return 0;
+		}
+		for (ScoreData score : slot0) {
+			sources.put(score.getSha256(), score);
+		}
+
+		final String[] hashes = sources.keySet().toArray(new String[0]);
+		final List<ScoreData> copies = new ArrayList<>();
+		final int chunk = 500;
+		for (int from = 0; from < hashes.length; from += chunk) {
+			final SongData[] songs = songsByHash.apply(Arrays.copyOfRange(hashes, from, Math.min(hashes.length, from + chunk)));
+			for (SongData song : songs) {
+				final int slot = ScoreLnmode.definedChargeNoteSlot(song);
+				// 同じ曲が複数の場所にある場合に備え、取り出した記録は 1 回だけ使う
+				final ScoreData score = slot != 0 ? sources.remove(song.getSha256()) : null;
+				if (score != null && score.getNotes() == song.getNotes()
+						&& scoredb.getScoreData(song.getSha256(), slot) == null) {
+					score.setMode(slot);
+					copies.add(score);
+				}
+			}
+		}
+		if (!copies.isEmpty()) {
+			scoredb.setScoreData(copies.toArray(new ScoreData[0]));
+		}
+		return copies.size();
+	}
+
 	public void deleteScoreData(BMSModel model, int lnmode) {
-		scoredb.deleteScoreData(model.getSHA256(), model.containsUndefinedLongNote() ? lnmode : 0);
+		scoredb.deleteScoreData(model.getSHA256(), ScoreLnmode.of(model, lnmode));
 	}
 
 	public void deleteScoreData(String sha256, boolean ln, int lnmode) {
@@ -520,10 +558,8 @@ public final class PlayDataAccessor {
 
 	public void deleteScoreData(SongData[] songs, int lnmode, CourseData.CourseDataConstraint[] constraint) {
 		String[] hash = new String[songs.length];
-		boolean ln = false;
 		for (int i = 0; i < songs.length; i++) {
 			hash[i] = songs[i].getSha256();
-			ln |= songs[i].hasUndefinedLongNote();
 		}
 		
 		int hispeed = 0;
@@ -567,13 +603,12 @@ public final class PlayDataAccessor {
 		
 		// 0: 正規, 1: MIRROR, 2: RANDOM
 		for(int option = 0; option < 3; option++) {
-			scoredb.deleteScoreData(sha256, (ln ? lnmode : 0) + option * 10 + hispeed * 100 + judge * 1000 + gauge * 10000);			
+			scoredb.deleteScoreData(sha256, ScoreLnmode.of(songs, lnmode) + option * 10 + hispeed * 100 + judge * 1000 + gauge * 10000);			
 		}
 	}
 
 	public boolean existsReplayData(BMSModel model, int lnmode, int index) {
-		boolean ln = model.containsUndefinedLongNote();
-		return Files.exists(Paths.get(this.getReplayDataFilePath(model.getSHA256(), ln, lnmode, index) + ".brd"));
+		return Files.exists(Paths.get(this.getReplayDataFilePath(model.getSHA256(), true, ScoreLnmode.of(model, lnmode), index) + ".brd"));
 	}
 
 	public boolean existsReplayData(String hash, boolean ln, int lnmode, int index) {
@@ -583,13 +618,11 @@ public final class PlayDataAccessor {
 	public boolean existsReplayData(BMSModel[] models, int lnmode, int index,
 			CourseData.CourseDataConstraint[] constraint) {
 		String[] hash = new String[models.length];
-		boolean ln = false;
 		for (int i = 0; i < models.length; i++) {
 			BMSModel model = models[i];
 			hash[i] = model.getSHA256();
-			ln |= model.containsUndefinedLongNote();
 		}
-		return Files.exists(Paths.get(this.getReplayDataFilePath(hash, ln, lnmode, index, constraint) + ".brd"));
+		return Files.exists(Paths.get(this.getReplayDataFilePath(hash, true, ScoreLnmode.of(models, lnmode), index, constraint) + ".brd"));
 	}
 
 	public boolean existsReplayData(String[] hash, boolean ln, int lnmode, int index,
@@ -680,12 +713,10 @@ public final class PlayDataAccessor {
 	public ReplayData[] readReplayData(BMSModel[] models, int lnmode, int index,
 			CourseData.CourseDataConstraint[] constraint) {
 		String[] hashes = new String[models.length];
-		boolean ln = false;
 		for (int i = 0; i < models.length; i++) {
 			hashes[i] = models[i].getSHA256();
-			ln |= models[i].containsUndefinedLongNote();
 		}
-		return this.readReplayData(hashes, ln, lnmode, index, constraint);
+		return this.readReplayData(hashes, true, ScoreLnmode.of(models, lnmode), index, constraint);
 	}
 
 	/**
@@ -718,12 +749,10 @@ public final class PlayDataAccessor {
 	public boolean wrireReplayData(ReplayData[] rd, BMSModel[] models, int lnmode, int index,
 			CourseData.CourseDataConstraint[] constraint) {
 		String[] hashes = new String[models.length];
-		boolean ln = false;
 		for (int i = 0; i < models.length; i++) {
 			hashes[i] = models[i].getSHA256();
-			ln |= models[i].containsUndefinedLongNote();
 		}
-		return this.wrireReplayData(rd, hashes, ln, lnmode, index, constraint);
+		return this.wrireReplayData(rd, hashes, true, ScoreLnmode.of(models, lnmode), index, constraint);
 
 	}
 
@@ -767,7 +796,7 @@ public final class PlayDataAccessor {
 	}
 
 	private String getReplayDataFilePath(BMSModel model, int lnmode, int index) {
-		return getReplayDataFilePath(model.getSHA256(), model.containsUndefinedLongNote(), lnmode, index);
+		return getReplayDataFilePath(model.getSHA256(), true, ScoreLnmode.of(model, lnmode), index);
 	}
 
 	private String getReplayDataFilePath(String hash, boolean ln, int lnmode, int index) {

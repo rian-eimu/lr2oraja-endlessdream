@@ -17,6 +17,7 @@ import com.badlogic.gdx.utils.IntSet;
 import com.badlogic.gdx.utils.IntSet.IntSetIterator;
 
 import bms.player.beatoraja.CourseData.TrophyData;
+import bms.player.beatoraja.ScoreLnmode;
 import bms.player.beatoraja.song.*;
 
 import bms.player.beatoraja.modmenu.DownloadTaskState;
@@ -420,13 +421,13 @@ public final class BarRenderer {
 			int undefinedLnmode = 0;
 			if (ba.sd instanceof SongBar songbar && songbar.existsSong()) {
 				SongData song = songbar.getSongData();
-				flag |= song.getFeature();
+				flag |= ScoreLnmode.playedFeature(song);
 				undefinedLnmode = select.main.getPlayerConfig().getLnmode(song.getMode());
 			}
 
 			if (ba.sd instanceof GradeBar gb && gb.existsAllSongs()) {
 				for (SongData song : gb.getSongDatas()) {
-					flag |= song.getFeature();
+					flag |= ScoreLnmode.playedFeature(song);
 				}
 				undefinedLnmode = select.main.getPlayerConfig().getCourseLnmode(gb.getSongDatas());
 			}

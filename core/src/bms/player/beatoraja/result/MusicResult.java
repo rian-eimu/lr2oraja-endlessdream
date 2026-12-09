@@ -163,8 +163,10 @@ public class MusicResult extends AbstractResult {
                     }
                     
                     final boolean pseudoBss = resource.isPseudoBssApplied();
-                    final int baseLnmode = resource.getBMSModel() != null && resource.getBMSModel().containsUndefinedLongNote()
-                            ? resource.getLnmode() : newscore.getMode();
+                    final int baseLnmode = resource.getBMSModel() != null
+                            && (resource.getBMSModel().containsUndefinedLongNote()
+                            || resource.getPlayerConfig().getForceLnmode() != PlayerConfig.FORCE_LNMODE_OFF)
+                            ? ScoreLnmode.of(resource.getBMSModel(), resource.getLnmode()) : newscore.getMode();
                     IRSendStatus status = new IRSendStatus(irc.connection, resource.getSongdata(), newscore,
                             resource.getReplayData(), baseLnmode, pseudoBss, keystrokeOnly);
     				main.irSendStatus.add(status);

@@ -121,6 +121,11 @@ public abstract class ScoreDataCache {
     }
 
     public void update(SongData song, int lnmode) {
+        // #LNMODE 指定譜面のように複数の LN MODE が同じスコアを参照するため、
+        // 他の LN MODE のキャッシュも破棄して次の参照時に読み直す
+        for (ObjectMap<String, ScoreData> cache : scorecache) {
+            cache.remove(song.getSha256());
+        }
         final int cacheindex = song.hasAnyLongNote() ? lnmode : 4;
         ScoreData score = readScoreDatasFromSource(song, lnmode);
         scorecache[cacheindex].put(song.getSha256(), score);
