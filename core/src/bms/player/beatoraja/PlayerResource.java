@@ -148,6 +148,10 @@ public final class PlayerResource {
 	private boolean forceNoIRSend;
 	private boolean keystrokeIRSendAllowed = true;
 	private boolean pseudoBssOptionEnabled;
+	/**
+	 * 疑似BSS/MSS変換の有無の上書き。リプレイ再生時に記録時の値を使うために設定する。null のときは設定値に従う。
+	 */
+	private Boolean pseudoBssOverride;
 	private boolean pseudoBssApplied;
 	private boolean[] courseStagePseudoBssApplied;
 	private int[] courseStageLntypes;
@@ -196,6 +200,7 @@ public final class PlayerResource {
 		// TODO play mode, リプレイデータでの読み込み分岐をここで行う
 		this.mode = mode;
 		replay = new ReplayData();
+		pseudoBssOverride = null;
 		chartResource = SongResources.fromPath(f);
 		model = loadBMSModel(chartResource);
 		if (model == null) {
@@ -205,7 +210,7 @@ public final class PlayerResource {
 		if (model.getAllTimeLines().length == 0) {
 			return false;
 		}
-		pseudoBssOptionEnabled = pconfig != null && pconfig.isPseudoBssAsBss();
+		pseudoBssOptionEnabled = isPseudoBssEffective();
 		setPseudoBssApplied(model.getLntype(), PseudoBssConverter.isConverted(model));
 
 		if (this.songdata != null && (model.getBackbmp() == null || model.getBackbmp().length() == 0)) {
@@ -411,7 +416,7 @@ public final class PlayerResource {
 
 		if (pconfig != null) {
 			final PseudoBssConverter.Result converted =
-					applyLnOptions(model, pconfig.getForceLnmode(), pconfig.isPseudoBssAsBss());
+					applyLnOptions(model, pconfig.getForceLnmode(), isPseudoBssEffective());
 			if (!converted.isEmpty()) {
 				logger.info("疑似BSS/MSSを変換しました: BSS {} 件, MSS中間ノート {} 件", converted.bss(), converted.mssLinks());
 			}
@@ -537,7 +542,7 @@ public final class PlayerResource {
 		}
 		course = models.toArray(BMSModel.class);
 		courseOrgmode = course.length > 0 ? course[0].getMode() : null;
-		pseudoBssOptionEnabled = pconfig != null && pconfig.isPseudoBssAsBss();
+		pseudoBssOptionEnabled = isPseudoBssEffective();
 		courseStagePseudoBssApplied = new boolean[course.length];
 		courseStageLntypes = new int[course.length];
 		for (int i = 0; i < course.length; i++) {
@@ -630,8 +635,42 @@ public final class PlayerResource {
 		clear();
 		tablename = name;
 		tablelevel = lev;
-		pseudoBssOptionEnabled = pconfig != null && pconfig.isPseudoBssAsBss();
+		pseudoBssOptionEnabled = isPseudoBssEffective();
 		pseudoBssApplied = PseudoBssConverter.isConverted(model);
+	}
+
+	/**
+	 * 現在の譜面読み込み・判定で使う疑似BSS/MSS変換の有無を返す。
+	 * リプレイ再生中は記録時の値 ({@link #setPseudoBssOverride})、それ以外は設定値。
+	 */
+	public boolean isPseudoBssEffective() {
+		return pseudoBssOverride != null ? pseudoBssOverride : pconfig != null && pconfig.isPseudoBssAsBss();
+	}
+
+	/**
+	 * 疑似BSS/MSS変換の有無を上書きする (null で設定値に戻す)。
+	 * 読み込み済みの譜面の変換状態と食い違う場合は譜面を読み直し、読み直した譜面を返す。
+	 *
+	 * @param override 変換の有無 (null で設定値に従う)
+	 * @return 現在の譜面 (読み直した場合は新しい譜面)
+	 */
+	public BMSModel setPseudoBssOverride(Boolean override) {
+		pseudoBssOverride = override;
+		// 変換なしに切り替える場合、読み込み済みの譜面で何も変換されていなければ結果は同じなので読み直さない
+		// (#CONDITIONAL の分岐後の変換と MSS 判定は isPseudoBssEffective() を見るため、ここで読み直さなくてよい)
+		final boolean needsReload = isPseudoBssEffective() != pseudoBssOptionEnabled
+				&& (isPseudoBssEffective() || PseudoBssConverter.isConverted(model));
+		if (model != null && needsReload) {
+			final BMSModel reloaded = loadBMSModel(model.getRandom());
+			if (reloaded != null) {
+				model = reloaded;
+				setPseudoBssApplied(model.getLntype(), PseudoBssConverter.isConverted(model));
+			}
+		}
+		if (model != null) {
+			pseudoBssOptionEnabled = isPseudoBssEffective();
+		}
+		return model;
 	}
 
 	/**

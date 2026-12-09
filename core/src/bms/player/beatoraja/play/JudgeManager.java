@@ -158,7 +158,8 @@ public class JudgeManager {
         }
 
         this.lntype = model.getLntype();
-        this.mssEnabled = resource.getPlayerConfig().isPseudoBssAsBss();
+        // リプレイ再生時は記録時の変換の有無に合わせる
+        this.mssEnabled = resource.isPseudoBssEffective();
         Lane[] lanes = model.getLanes();
 
         algorithm = JudgeAlgorithm.valueOf(resource.getPlayerConfig().getPlayConfig(orgmode).getPlayconfig().getJudgetype());
