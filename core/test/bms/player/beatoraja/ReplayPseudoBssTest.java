@@ -32,13 +32,13 @@ class ReplayPseudoBssTest {
             "");
 
     @Test
-    void replayDataKeepsPseudoBssFlagAndOldReplaysDefaultToFalse() {
+    void replayDataKeepsPseudoBssFlagAndOldReplaysAreUnknown() {
         Json json = new Json();
         json.setIgnoreUnknownFields(true);
-        // この項目がない古いリプレイは「変換なし」
+        // この項目がない古いリプレイは記録時の状態が不明 (null) → 再生時は現在の設定値に従う
         ReplayData old = json.fromJson(ReplayData.class, new ByteArrayInputStream(
                 "{\"sha256\":\"abc\",\"mode\":1}".getBytes(StandardCharsets.UTF_8)));
-        assertFalse(old.pseudoBss);
+        assertNull(old.pseudoBss);
         // 保存した値はそのまま読み戻せる
         ReplayData rd = new ReplayData();
         rd.pseudoBss = true;
@@ -95,9 +95,34 @@ class ReplayPseudoBssTest {
         set(resource, "model", loaded);
         set(resource, "pseudoBssOptionEnabled", true);
 
-        // 変換なしで記録したリプレイ (古いリプレイを含む) を再生する → 変換せずに読み直す
+        // 変換なしで記録したリプレイを再生する → 変換せずに読み直す
         BMSModel replayModel = resource.setPseudoBssOverride(false);
         assertFalse(PseudoBssConverter.isConverted(replayModel));
+        assertFalse(resource.isPseudoBssEffective());
+
+        // 記録時の状態が不明な古いリプレイ (null) は設定値 (変換あり) に従う
+        BMSModel oldReplayModel = resource.setPseudoBssOverride(null);
+        assertTrue(PseudoBssConverter.isConverted(oldReplayModel));
+        assertTrue(resource.isPseudoBssEffective());
+    }
+
+    @Test
+    void doesNotReloadWhenChartHasNothingToConvert(@TempDir Path dir) throws Exception {
+        // 疑似 BSS のない譜面 (LN 終端から 8 分後にノーツ)
+        Path bms = dir.resolve("plain.bme");
+        Files.writeString(bms, CHART.replace("#00116:00000000000000000400000000000000",
+                "#00116:00000000000000000000040000000000"), StandardCharsets.US_ASCII);
+
+        PlayerConfig pconfig = new PlayerConfig();
+        pconfig.setPseudoBssAsBss(true);
+        PlayerResource resource = newResource(pconfig);
+        BMSModel loaded = resource.loadBMSModel(new ChartInformation(bms, BMSModel.LNTYPE_CHARGENOTE, null));
+        assertFalse(PseudoBssConverter.isConverted(loaded));
+        set(resource, "model", loaded);
+        set(resource, "pseudoBssOptionEnabled", true);
+
+        // 変換なしのリプレイでも、変換されていない譜面は読み直さない
+        assertSame(loaded, resource.setPseudoBssOverride(false));
         assertFalse(resource.isPseudoBssEffective());
     }
 

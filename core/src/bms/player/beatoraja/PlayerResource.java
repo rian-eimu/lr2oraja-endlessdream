@@ -656,13 +656,19 @@ public final class PlayerResource {
 	 */
 	public BMSModel setPseudoBssOverride(Boolean override) {
 		pseudoBssOverride = override;
-		if (model != null && isPseudoBssEffective() != pseudoBssOptionEnabled) {
+		// 変換なしに切り替える場合、読み込み済みの譜面で何も変換されていなければ結果は同じなので読み直さない
+		// (#CONDITIONAL の分岐後の変換と MSS 判定は isPseudoBssEffective() を見るため、ここで読み直さなくてよい)
+		final boolean needsReload = isPseudoBssEffective() != pseudoBssOptionEnabled
+				&& (isPseudoBssEffective() || PseudoBssConverter.isConverted(model));
+		if (model != null && needsReload) {
 			final BMSModel reloaded = loadBMSModel(model.getRandom());
 			if (reloaded != null) {
 				model = reloaded;
-				pseudoBssOptionEnabled = isPseudoBssEffective();
 				setPseudoBssApplied(model.getLntype(), PseudoBssConverter.isConverted(model));
 			}
+		}
+		if (model != null) {
+			pseudoBssOptionEnabled = isPseudoBssEffective();
 		}
 		return model;
 	}

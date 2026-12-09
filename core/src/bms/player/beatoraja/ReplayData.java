@@ -89,9 +89,10 @@ public final class ReplayData implements Validatable {
 	 */
 	public PlayConfig config;
 	/**
-	 * 疑似BSS/MSS変換を適用してプレイしたか。リプレイ再生時はこの値で譜面を読み込む (この項目がない古いリプレイは false)
+	 * 疑似BSS/MSS変換を適用してプレイしたか。リプレイ再生時はこの値で譜面を読み込む。
+	 * この項目がない古いリプレイは null (記録時の状態が不明) となり、再生時は現在の設定値に従う
 	 */
-	public boolean pseudoBss = false;
+	public Boolean pseudoBss;
 	
 	public void shrink() {
 		if (keylog.length == 0) return;
