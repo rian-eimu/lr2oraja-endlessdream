@@ -165,6 +165,22 @@ class ForceLnmodeTest {
         }
     }
 
+    /** 読み込み後にアシストで LN を削除しても、枠は変わらない */
+    @Test
+    void scoreSlotIsKeptAfterAssistRemovesLongNotes() {
+        try {
+            ScoreLnmode.setPlayerConfig(config(PlayerConfig.FORCE_LNMODE_ALWAYS, 1));
+            BMSModel model = chart(1, 2, 2, new LongNote[2]);
+            PlayerResource.applyLnOptions(model, PlayerConfig.FORCE_LNMODE_ALWAYS, false);
+            for (TimeLine tl : model.getAllTimeLines()) {
+                tl.setNote(0, null);
+            }
+            assertEquals(1, ScoreLnmode.of(model, 1));
+        } finally {
+            ScoreLnmode.setPlayerConfig(null);
+        }
+    }
+
     /** コマンドフォルダの SQL 式が、Java 側の枠の決定と一致する */
     @Test
     void sqlExpressionMatchesScoreSlot() throws Exception {

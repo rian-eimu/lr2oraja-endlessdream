@@ -511,6 +511,7 @@ public final class PlayDataAccessor {
 	 * <p>
 	 * Force LNMODE が OFF のときの記録は枠 0 にあるが、有効時は実際の LN の種類の枠を参照するため。
 	 * 枠 0 は残し、複写先に記録がある場合は上書きしない。
+	 * ノーツ数が譜面と合わない記録 (ALWAYS で LN としてプレイしたもの等) は複写しない。
 	 *
 	 * @param songsByHash sha256 の配列から曲データを返す関数
 	 * @return 複写した件数
@@ -531,12 +532,11 @@ public final class PlayDataAccessor {
 		for (int from = 0; from < hashes.length; from += chunk) {
 			final SongData[] songs = songsByHash.apply(Arrays.copyOfRange(hashes, from, Math.min(hashes.length, from + chunk)));
 			for (SongData song : songs) {
-				final int feature = song.getFeature() & SongData.longNoteFeatureMask();
-				final int slot = feature == SongData.FEATURE_CHARGENOTE ? BMSModel.LNTYPE_CHARGENOTE
-						: feature == SongData.FEATURE_HELLCHARGENOTE ? BMSModel.LNTYPE_HELLCHARGENOTE : 0;
+				final int slot = ScoreLnmode.definedChargeNoteSlot(song);
 				// 同じ曲が複数の場所にある場合に備え、取り出した記録は 1 回だけ使う
 				final ScoreData score = slot != 0 ? sources.remove(song.getSha256()) : null;
-				if (score != null && scoredb.getScoreData(song.getSha256(), slot) == null) {
+				if (score != null && score.getNotes() == song.getNotes()
+						&& scoredb.getScoreData(song.getSha256(), slot) == null) {
 					score.setMode(slot);
 					copies.add(score);
 				}

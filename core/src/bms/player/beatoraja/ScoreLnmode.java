@@ -105,16 +105,35 @@ public final class ScoreLnmode {
 		return feature;
 	}
 
+	/** {@link BMSModel#getValues()} のキー: 譜面オプション適用前の (Force LNMODE 適用後の) LN 種別 */
+	static final String VALUE_SCORE_LN_FEATURE = "forcelnmode.scoreLnFeature";
+
+	/**
+	 * 枠の判断に使う LN 種別。Force LNMODE 有効時は、アシスト (LN の追加・削除) で
+	 * 参照先が変わらないよう、読み込み時に保持した値を使う
+	 */
+	private static int scoreFeature(BMSModel model) {
+		final String saved = isForced() ? model.getValues().get(VALUE_SCORE_LN_FEATURE) : null;
+		return saved != null ? Integer.parseInt(saved) : feature(model);
+	}
+
+	/** 譜面全体が CN / HCN 指定の場合はその枠、それ以外は 0 */
+	public static int definedChargeNoteSlot(SongData song) {
+		final int feature = song.getFeature() & SongData.longNoteFeatureMask();
+		return feature == SongData.FEATURE_CHARGENOTE ? BMSModel.LNTYPE_CHARGENOTE
+				: feature == SongData.FEATURE_HELLCHARGENOTE ? BMSModel.LNTYPE_HELLCHARGENOTE : 0;
+	}
+
 	/** 読み込み済み (Force LNMODE 適用後) の譜面の枠 */
 	public static int of(BMSModel model, int lnmode) {
-		return slot(feature(model), lnmode, isForced());
+		return slot(scoreFeature(model), lnmode, isForced());
 	}
 
 	/** コース (読み込み済みの譜面群) の枠 */
 	public static int of(BMSModel[] models, int lnmode) {
 		int feature = 0;
 		for (BMSModel model : models) {
-			feature |= feature(model);
+			feature |= scoreFeature(model);
 		}
 		return slot(feature, lnmode, isForced());
 	}
@@ -132,6 +151,10 @@ public final class ScoreLnmode {
 				| (chart.hasHCN ? SongData.FEATURE_HELLCHARGENOTE : 0)
 				| (chart.hasHLN ? SongData.FEATURE_HELLLONGNOTE : 0);
 		final PlayerConfig current = config;
+		// 選曲画面から作る譜面情報の lntype は常に 0 のため、有効時は本体側の LN モードを使う
+		if (isForced() && chart.mode != null) {
+			lnmode = current.getLnmode(chart.mode.id);
+		}
 		return slot(current != null && chart.mode != null ? playedFeature(current, chart.mode.id, feature) : feature,
 				lnmode, isForced());
 	}

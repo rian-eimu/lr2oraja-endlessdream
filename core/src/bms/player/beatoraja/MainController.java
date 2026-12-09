@@ -592,7 +592,11 @@ public class MainController {
 	private void initializeStates() {
 		resource = new PlayerResource(audio, config, player, loudnessAnalyzer);
 
-		if (player.getForceLnmode() != PlayerConfig.FORCE_LNMODE_OFF) {
+		// 複写は有効化のたびに一度だけ行う (削除したスコアを起動のたびに戻さない)
+		if (player.getForceLnmode() == PlayerConfig.FORCE_LNMODE_OFF) {
+			player.setForceLnmodeScoreCopied(false);
+		} else if (!player.isForceLnmodeScoreCopied()) {
+			player.setForceLnmodeScoreCopied(true);
 			final int copied = playdata.copyDefinedChargeNoteScores(songdb::getSongDatas);
 			if (copied > 0) {
 				logger.info("Force LNMODE: CN/HCN指定譜面のスコア {} 件を枠1/2へ複写しました", copied);

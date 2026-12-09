@@ -32,6 +32,7 @@ class ForceLnmodeScoreCopyTest {
         SongData song = new SongData();
         song.setSha256(sha256);
         song.setFeature(feature);
+        song.setNotes(100);
         return song;
     }
 
@@ -49,6 +50,10 @@ class ForceLnmodeScoreCopyTest {
         final String ln = "c".repeat(64);
         final String undefined = "d".repeat(64);
         final String existing = "e".repeat(64);
+        final String playedAsLn = "f".repeat(64);
+        ScoreData fewerNotes = score(playedAsLn, 0, 60);
+        fewerNotes.setNotes(80);
+        db.setScoreData(fewerNotes);
         db.setScoreData(new ScoreData[] {
                 score(cn, 0, 10), score(hcn, 0, 20), score(ln, 0, 30), score(undefined, 0, 40),
                 score(existing, 0, 50), score(existing, 1, 5) });
@@ -57,7 +62,8 @@ class ForceLnmodeScoreCopyTest {
                 hcn, song(hcn, SongData.FEATURE_HELLCHARGENOTE),
                 ln, song(ln, SongData.FEATURE_LONGNOTE),
                 undefined, song(undefined, SongData.FEATURE_UNDEFINEDLN),
-                existing, song(existing, SongData.FEATURE_CHARGENOTE));
+                existing, song(existing, SongData.FEATURE_CHARGENOTE),
+                playedAsLn, song(playedAsLn, SongData.FEATURE_CHARGENOTE));
 
         int copied = accessor.copyDefinedChargeNoteScores(
                 hashes -> Arrays.stream(hashes).map(songs::get).toArray(SongData[]::new));
@@ -67,6 +73,7 @@ class ForceLnmodeScoreCopyTest {
         assertEquals(20, db.getScoreData(hcn, 2).getEpg());
         assertEquals(10, db.getScoreData(cn, 0).getEpg(), "枠 0 は残す");
         assertNull(db.getScoreData(ln, 1));
+        assertNull(db.getScoreData(playedAsLn, 1), "ノーツ数が合わない記録は複写しない");
         assertNull(db.getScoreData(undefined, 1));
         assertEquals(5, db.getScoreData(existing, 1).getEpg(), "既存の記録は上書きしない");
         assertEquals(0, accessor.copyDefinedChargeNoteScores(
