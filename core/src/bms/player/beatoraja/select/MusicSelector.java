@@ -126,7 +126,7 @@ public final class MusicSelector extends MainState {
 		scorecache = new ScoreDataCache() {
 			@Override
 			protected ScoreData readScoreDatasFromSource(SongData song, int lnmode) {
-				return pda.readScoreData(song.getSha256(), song.hasUndefinedLongNote(), lnmode);
+				return pda.readScoreData(song.getSha256(), true, ScoreLnmode.of(song, lnmode));
 			}
 
 			@Override
@@ -722,9 +722,9 @@ public final class MusicSelector extends MainState {
 			return;
 		}
 		ScoreData bestScore = main.getPlayDataAccessor().readBestScoreDataFromLog(pendingOrajaHelperSong.getSha256(),
-				pendingOrajaHelperSong.hasUndefinedLongNote(), config.getLnmode(pendingOrajaHelperSong.getMode()));
+				true, ScoreLnmode.of(pendingOrajaHelperSong, config.getLnmode(pendingOrajaHelperSong.getMode())));
 		ScoreData minBpScore = main.getPlayDataAccessor().readMinBpScoreDataFromLog(pendingOrajaHelperSong.getSha256(),
-				pendingOrajaHelperSong.hasUndefinedLongNote(), config.getLnmode(pendingOrajaHelperSong.getMode()));
+				true, ScoreLnmode.of(pendingOrajaHelperSong, config.getLnmode(pendingOrajaHelperSong.getMode())));
 		OrajaHelperClient.sendSelect(pendingOrajaHelperSong, getSongMode(pendingOrajaHelperSong), bestScore, minBpScore);
 		pendingOrajaHelperSongSent = true;
 	}

@@ -1,5 +1,6 @@
 package bms.player.beatoraja.rivals;
 
+import bms.player.beatoraja.ScoreLnmode;
 import bms.player.beatoraja.ScoreData;
 import bms.player.beatoraja.ScoreDatabaseAccessor;
 import bms.player.beatoraja.select.ScoreDataCache;
@@ -26,7 +27,7 @@ public final class RivalDataCache extends ScoreDataCache {
 
     @Override
     protected ScoreData readScoreDatasFromSource(SongData song, int lnmode) {
-        ScoreData score = scoreDb.getScoreData(song.getSha256(), song.hasUndefinedLongNote() ? lnmode : 0);
+        ScoreData score = scoreDb.getScoreData(song.getSha256(), ScoreLnmode.of(song, lnmode));
         if (score != null) {
             score.setPlayer(this.playerName);
         }

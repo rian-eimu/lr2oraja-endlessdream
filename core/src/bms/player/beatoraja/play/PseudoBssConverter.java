@@ -108,6 +108,15 @@ public final class PseudoBssConverter {
 	}
 
 	/**
+	 * 譜面側の LN 種別指定 ({@link BMSModel#getLnmode()}) が CN / HCN かどうか。
+	 * 譜面側は {@link LongNote} の TYPE_* (1:LN, 2:CN, 3:HCN, 4:HLN) で、本体側の
+	 * LNTYPE_* (0:LN, 1:CN, 2:HCN, 3:HLN) とは番号がずれるため {@link #isTargetLntype(int)} は使えない。
+	 */
+	public static boolean isChartChargeNote(int chartLnmode) {
+		return chartLnmode == LongNote.TYPE_CHARGENOTE || chartLnmode == LongNote.TYPE_HELLCHARGENOTE;
+	}
+
+	/**
 	 * 疑似 BSS / 疑似 MSS を変換する。モデルの LN タイプが CN / HCN でなければ何もしない。
 	 *
 	 * @param model 変換対象のモデル (直接書き換える)
@@ -119,7 +128,7 @@ public final class PseudoBssConverter {
 		}
 		// 譜面側で #LNMODE により CN / HCN が指定されている場合は、譜面作者の意図を優先して変換しない
 		// (Force LNMODE 有効時は譜面側の指定が破棄されるため、呼び出し側が破棄前の値で判断してから呼ぶ)
-		if (isTargetLntype(model.getLnmode())) {
+		if (isChartChargeNote(model.getLnmode())) {
 			return EMPTY;
 		}
 		final Mode mode = model.getMode();

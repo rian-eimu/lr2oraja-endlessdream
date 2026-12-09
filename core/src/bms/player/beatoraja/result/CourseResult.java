@@ -86,14 +86,7 @@ public class CourseResult extends AbstractResult {
 			List<MainController.IRSendStatus> addedScores = new ArrayList<MainController.IRSendStatus>();
 			Set<String> processedIRs = new HashSet<String>();
 
-			boolean uln = false;
-			for(BMSModel model : resource.getCourseBMSModels()) {
-				if(model.containsUndefinedLongNote()) {
-					uln = true;
-					break;
-				}
-			}
-			final int lnmode = uln ? resource.getCourseLnmode() : 0;
+			final int lnmode = ScoreLnmode.of(resource.getCourseBMSModels(), resource.getCourseLnmode());
 			final boolean pseudoBss = resource.isCoursePseudoBssApplied();
 			final int irLnmode = pseudoBss ? resource.getCourseIrLntype(lnmode) : lnmode;
 			

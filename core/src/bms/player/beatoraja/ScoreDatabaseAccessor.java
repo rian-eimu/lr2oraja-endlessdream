@@ -155,12 +155,18 @@ public class ScoreDatabaseAccessor extends SQLiteDatabaseAccessor {
 	 */
 	public void getScoreDatas(ScoreDataCollector collector, SongData[] songs, int mode) {
 		StringBuilder str = new StringBuilder(songs.length * 68);
-		getScoreDatas(collector, songs, mode, str, true);
-		str.setLength(0);
-		getScoreDatas(collector, songs, 0, str, false);
+		// 楽曲ごとに参照する枠が異なるため、枠ごとにまとめて取得する
+		Map<Integer, List<SongData>> slots = new TreeMap<>();
+		for (SongData song : songs) {
+			slots.computeIfAbsent(ScoreLnmode.of(song, mode), key -> new ArrayList<>()).add(song);
+		}
+		slots.forEach((slot, group) -> {
+			str.setLength(0);
+			getScoreDatas(collector, group.toArray(new SongData[0]), slot.intValue(), str);
+		});
 	}
 	
-	private void getScoreDatas(ScoreDataCollector collector, SongData[] songs, int mode, StringBuilder str, boolean hasln) {
+	private void getScoreDatas(ScoreDataCollector collector, SongData[] songs, int mode, StringBuilder str) {
 		try {
 			int songLength = songs.length;
 			int chunkLength = (songLength + LOAD_CHUNK_SIZE - 1) / LOAD_CHUNK_SIZE;
@@ -171,12 +177,10 @@ public class ScoreDatabaseAccessor extends SQLiteDatabaseAccessor {
 				final int chunkEnd = Math.min(songLength, (i + 1) * LOAD_CHUNK_SIZE);
 				for (int j = chunkStart; j < chunkEnd; ++j) {
 					SongData song = songs[j];
-					if((hasln && song.hasUndefinedLongNote()) || (!hasln && !song.hasUndefinedLongNote())) {
-						if (str.length() > 0) {
-							str.append(',');
-						}
-						str.append('\'').append(song.getSha256()).append('\'');
+					if (str.length() > 0) {
+						str.append(',');
 					}
+					str.append('\'').append(song.getSha256()).append('\'');
 				}
 
 				List<ScoreData> subScores = Validatable.removeInvalidElements(qr
@@ -185,18 +189,16 @@ public class ScoreDatabaseAccessor extends SQLiteDatabaseAccessor {
 				scores.addAll(subScores);
 			}
 			for(SongData song : songs) {
-				if((hasln && song.hasUndefinedLongNote()) || (!hasln && !song.hasUndefinedLongNote())) {
-					boolean b = true;
-					for (ScoreData score : scores) {
-						if(song.getSha256().equals(score.getSha256())) {
-							collector.collect(song, score);
-							b = false;
-							break;
-						}
+				boolean b = true;
+				for (ScoreData score : scores) {
+					if(song.getSha256().equals(score.getSha256())) {
+						collector.collect(song, score);
+						b = false;
+						break;
 					}
-					if(b) {
-						collector.collect(song, null);
-					}
+				}
+				if(b) {
+					collector.collect(song, null);
 				}
 			}
 		} catch (Exception e) {

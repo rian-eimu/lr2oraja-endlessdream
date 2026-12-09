@@ -1,5 +1,6 @@
 package bms.player.beatoraja.select.bar;
 
+import bms.player.beatoraja.ScoreLnmode;
 import java.io.File;
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -87,9 +88,14 @@ public class CommandBar extends DirectoryBar {
             String condition = effectiveSql.substring(0, splitIdx).trim();
             String orderLimit = effectiveSql.substring(splitIdx).trim();
             
-            condition = "(" + condition + ") AND score.mode = (CASE WHEN (song.feature & 1) != 0 THEN " + lnmode + " ELSE 0 END)";
+            final Set<Integer> modeIds = new LinkedHashSet<>();
+            for (Mode mode : Mode.values()) {
+                modeIds.add(mode.id);
+            }
+            final String slot = ScoreLnmode.sqlExpression(main.getPlayerConfig(), lnmode, modeIds);
+            condition = "(" + condition + ") AND score.mode = " + slot;
             if (sql.contains("scorelog.")) {
-                condition += " AND (scorelog.sha256 IS NULL OR scorelog.mode = (CASE WHEN (song.feature & 1) != 0 THEN " + lnmode + " ELSE 0 END))";
+                condition += " AND (scorelog.sha256 IS NULL OR scorelog.mode = " + slot + ")";
             }
             effectiveSql = condition + " " + orderLimit;
         }
