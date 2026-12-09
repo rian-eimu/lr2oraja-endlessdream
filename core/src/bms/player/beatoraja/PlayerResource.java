@@ -310,9 +310,11 @@ public final class PlayerResource {
 				key -> String.valueOf(model.getLnmode()));
 		final boolean chartChargeNote = PseudoBssConverter.isChartChargeNote(Integer.parseInt(chartLnmode));
 		applyForceLnmode(model, forceLnmode);
-		return pseudoBssAsBss && !chartChargeNote
+		final PseudoBssConverter.Result result = pseudoBssAsBss && !chartChargeNote
 				? PseudoBssConverter.convert(model)
 				: new PseudoBssConverter.Result(0, 0);
+		model.getValues().put(ScoreLnmode.VALUE_SCORE_LN_FEATURE, String.valueOf(ScoreLnmode.feature(model)));
+		return result;
 	}
 
 	/**

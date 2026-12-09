@@ -27,7 +27,12 @@ public final class RivalDataCache extends ScoreDataCache {
 
     @Override
     protected ScoreData readScoreDatasFromSource(SongData song, int lnmode) {
-        ScoreData score = scoreDb.getScoreData(song.getSha256(), ScoreLnmode.of(song, lnmode));
+        final int slot = ScoreLnmode.of(song, lnmode);
+        ScoreData score = scoreDb.getScoreData(song.getSha256(), slot);
+        // Force LNMODE を使わないライバルの CN / HCN 指定譜面の記録は枠 0 にある
+        if (score == null && slot != 0 && slot == ScoreLnmode.definedChargeNoteSlot(song)) {
+            score = scoreDb.getScoreData(song.getSha256(), 0);
+        }
         if (score != null) {
             score.setPlayer(this.playerName);
         }

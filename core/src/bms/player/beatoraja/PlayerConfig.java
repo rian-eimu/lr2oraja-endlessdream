@@ -1,7 +1,5 @@
 package bms.player.beatoraja;
 
-import bms.player.beatoraja.song.SongData;
-import bms.model.BMSModel;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
@@ -166,6 +164,8 @@ public final class PlayerConfig {
 	 * Force LNMODE の動作 ({@link #FORCE_LNMODE_OFF} / {@link #FORCE_LNMODE_ALWAYS} / {@link #FORCE_LNMODE_LN_TO_CN})
 	 */
 	private int forceLnmodeType = FORCE_LNMODE_OFF;
+	/** Force LNMODE 有効化に伴うスコアの複写を済ませたか。OFF で起動すると false に戻る */
+	private boolean forceLnmodeScoreCopied = false;
 	/**
 	 * CN/HCNモード時に疑似BSS(スクラッチLN+直後のスクラッチノーツ)をBSSとして、連続したスクラッチLNをMSSとして扱うか
 	 */
@@ -1099,6 +1099,14 @@ public final class PlayerConfig {
 
 	public void setForceLnmode(int forceLnmode) {
 		this.forceLnmodeType = MathUtils.clamp(forceLnmode, FORCE_LNMODE_OFF, FORCE_LNMODE_MAX);
+	}
+
+	public boolean isForceLnmodeScoreCopied() {
+		return forceLnmodeScoreCopied;
+	}
+
+	public void setForceLnmodeScoreCopied(boolean forceLnmodeScoreCopied) {
+		this.forceLnmodeScoreCopied = forceLnmodeScoreCopied;
 	}
 
 	public boolean isPseudoBssAsBss() {
