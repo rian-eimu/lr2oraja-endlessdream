@@ -309,7 +309,8 @@ public class PlayConfigurationView implements Initializable {
 	@FXML
 	private IRConfigurationView irController;
 	@FXML
-	private TableEditorView tableController;
+	private Button openTableEditorButton;
+	private Stage tableEditorStage;
 	@FXML
     private StreamEditorView streamController;
 	@FXML
@@ -535,23 +536,11 @@ public class PlayConfigurationView implements Initializable {
 			players.getSelectionModel().select(0);
 		}
 		updatePlayer();
-
-		try {
-			tableController.init(getSongDatabaseAccessor());
-			tableController.update(Paths.get(config.getTablepath() + "/" + "default.json"));
-		} catch (ClassNotFoundException e) {
-			e.printStackTrace();
-		}
 	}
 
 	public void changePlayer() {
 		commitPlayer();
 		updatePlayer();
-		try {
-			tableController.init(getSongDatabaseAccessor());
-		} catch (ClassNotFoundException e) {
-			e.printStackTrace();
-		}
 	}
 
 	public void addPlayer() {
@@ -693,8 +682,6 @@ public class PlayConfigurationView implements Initializable {
 		commitPlayer();
 
 		Config.write(config);
-
-		tableController.commit();
 	}
 
 	public void commitPlayer() {
@@ -1097,8 +1084,30 @@ public class PlayConfigurationView implements Initializable {
 	}
 
     @FXML
+	private void openTableEditor() {
+		if (tableEditorStage != null && tableEditorStage.isShowing()) {
+			tableEditorStage.toFront();
+			return;
+		}
+		try {
+			tableEditorStage = TableEditorView.open(
+					Paths.get(config.getTablepath(), bms.player.beatoraja.LocalTableFile.FILE_NAME),
+					new TableChartLookup(config.getSongpath()));
+			tableEditorStage.setOnHidden(e -> tableEditorStage = null);
+		} catch (IOException e) {
+			logger.warn("難易度表エディターの起動に失敗しました", e);
+			new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.ERROR, e.getMessage(),
+					javafx.scene.control.ButtonType.OK).showAndWait();
+		}
+	}
+
+    @FXML
 	public void exit() {
 		commit();
+		if (tableEditorStage != null && tableEditorStage.isShowing()) {
+			openTableEditorButton.getScene().getWindow().hide();
+			return;
+		}
 		Platform.exit();
 		System.exit(0);
 	}
