@@ -65,6 +65,8 @@ import twitter4j.conf.ConfigurationBuilder;
  * @author exch
  */
 public class PlayConfigurationView implements Initializable {
+	private static final int LN_GUIDE_SE_END = 0;
+	private static final int LN_GUIDE_SE_START = 1;
 	private static final Logger logger = LoggerFactory.getLogger(PlayConfigurationView.class);
     // TODO スキンプレビュー機能
 
@@ -176,7 +178,7 @@ public class PlayConfigurationView implements Initializable {
 	@FXML
 	private NumericSpinner<Integer> notesdisplaytiming;
 	@FXML
-	private CheckBox notesdisplaytimingautoadjust;
+	private ComboBox<Integer> notesdisplaytimingautoadjust;
 	@FXML
 	private CheckBox bpmguide;
 	@FXML
@@ -227,6 +229,8 @@ public class PlayConfigurationView implements Initializable {
 	private CheckBox chartpreview;
 	@FXML
 	private CheckBox guidese;
+	@FXML
+	private ComboBox<Integer> lnGuideSETiming;
 	@FXML
 	private CheckBox windowhold;
 	@FXML
@@ -364,6 +368,8 @@ public class PlayConfigurationView implements Initializable {
 		initComboBox(seventoninetype, seventoninestring);
 		initComboBox(gaugeop, new String[] { "ASSIST EASY", "EASY", "NORMAL", "HARD", "EX-HARD", "HAZARD" });
 		initComboBox(fixhispeed, new String[] { "OFF", "START BPM", "MAX BPM", "MAIN BPM", "MIN BPM" });
+		initComboBox(notesdisplaytimingautoadjust, new String[] { "OFF", arg1.getString("AUTOADJUST_FAST"),
+				arg1.getString("AUTOADJUST_STANDARD"), arg1.getString("AUTOADJUST_SLOW"), arg1.getString("AUTOADJUST_SONG") });
 		playconfig.getItems().setAll(PlayMode.values());
 		initComboBox(lntype, new String[] { "LONG NOTE", "CHARGE NOTE", "HELL CHARGE NOTE", "HELL LONG NOTE" });
 		initComboBox(forcelnmode, new String[] { "OFF", "ALWAYS", "LN TO CN/HCN" });
@@ -372,6 +378,8 @@ public class PlayConfigurationView implements Initializable {
 		initComboBox(minemode, new String[] { "OFF", "REMOVE", "ADD RANDOM", "ADD NEAR", "ADD ALL" });
 		initComboBox(scrollmode, new String[] { "OFF", "REMOVE", "ADD" });
 		initComboBox(longnotemode, new String[] { "OFF", "REMOVE", "ADD LN", "ADD CN", "ADD HCN", "ADD ALL" });
+		initComboBox(lnGuideSETiming, new String[] { arg1.getString("LN_GUIDE_SE_END"), arg1.getString("LN_GUIDE_SE_START") });
+		lnGuideSETiming.disableProperty().bind(guidese.selectedProperty().not());
 
 		initComboBox(judgealgorithm, new String[] { arg1.getString("JUDGEALG_LR2"), arg1.getString("JUDGEALG_AC"), arg1.getString("JUDGEALG_BOTTOM_PRIORITY") });
 		String[] autosaves = new String[]{arg1.getString("NONE"),arg1.getString("BETTER_SCORE"),arg1.getString("BETTER_OR_SAME_SCORE"),arg1.getString("BETTER_MISSCOUNT")
@@ -582,11 +590,12 @@ public class PlayConfigurationView implements Initializable {
 		exitpressduration.getValueFactory().setValue(player.getExitPressDuration());
 		chartpreview.setSelected(player.isChartPreview());
 		guidese.setSelected(player.isGuideSE());
+		lnGuideSETiming.getSelectionModel().select(player.isGuideSEAtLNStart() ? LN_GUIDE_SE_START : LN_GUIDE_SE_END);
 		windowhold.setSelected(player.isWindowHold());
 		gaugeop.getSelectionModel().select(player.getGauge());
 		// lntype (LN MODE) は KEY モード毎の設定のため updatePlayConfig() で選択中のモードの値を表示する
 
-		notesdisplaytimingautoadjust.setSelected(player.isNotesDisplayTimingAutoAdjust());
+		notesdisplaytimingautoadjust.getSelectionModel().select(player.getNotesDisplayTimingAutoAdjustMode());
 
 		bpmguide.setSelected(player.isBpmguide());
 		autoscratch.setSelected(player.isAutoscratch());
@@ -703,10 +712,11 @@ public class PlayConfigurationView implements Initializable {
 		player.setExitPressDuration(getValue(exitpressduration));
 		player.setChartPreview(chartpreview.isSelected());
 		player.setGuideSE(guidese.isSelected());
+		player.setGuideSEAtLNStart(lnGuideSETiming.getSelectionModel().getSelectedIndex() == LN_GUIDE_SE_START);
 		player.setWindowHold(windowhold.isSelected());
 		player.setGauge(gaugeop.getValue());
 		// lntype (LN MODE) は KEY モード毎の設定のため updatePlayConfig() で保存する
-		player.setNotesDisplayTimingAutoAdjust(notesdisplaytimingautoadjust.isSelected());
+		player.setNotesDisplayTimingAutoAdjustMode(notesdisplaytimingautoadjust.getValue());
 		
 		player.setDxMode(dxMode.isSelected());
 		player.setPmsSwitchLaneCover(pmsSwitchLaneCover.isSelected());
