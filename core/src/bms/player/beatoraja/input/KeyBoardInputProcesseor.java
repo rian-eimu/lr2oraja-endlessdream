@@ -35,6 +35,7 @@ public class KeyBoardInputProcesseor extends BMSPlayerInputDevice implements Inp
 	private int lastPressedKey = -1;
 
 	private boolean textmode = false;
+	private boolean imeTextMode = false;
 	private final boolean[] suppressedTextControlKeys = new boolean[256];
 
 	/**
@@ -139,7 +140,7 @@ public class KeyBoardInputProcesseor extends BMSPlayerInputDevice implements Inp
 				}
 				continue;
 			}
-			if (!(textmode && key.text) && pressed != keystate[key.keycode] && acceptInput) {
+			if (!(textmode && isEditingControl(key)) && pressed != keystate[key.keycode] && acceptInput) {
 				keystate[key.keycode] = pressed;
 				keytime[key.keycode] = microtime;
 				keymodifiers[key.keycode] = pressed ? currentlyHeldModifiers() : 0;
@@ -246,9 +247,27 @@ public class KeyBoardInputProcesseor extends BMSPlayerInputDevice implements Inp
 	}
 
 	public void setTextInputMode(boolean textmode) {
+		setTextInputMode(textmode, false);
+	}
+
+	/**
+	 * テキスト入力モードを切り替える。ネイティブ IME 利用中はファンクションキーやカーソルキー等もゲーム入力から除外する。
+	 */
+	public void setTextInputMode(boolean textmode, boolean ime) {
+		if (textmode) {
+			imeTextMode = ime;
+		}
+		if (!this.textmode && textmode) {
+			for (ControlKeys key : ControlKeys.values()) {
+				if (isEditingControl(key)) {
+					keystate[key.keycode] = false;
+					keytime[key.keycode] = Long.MIN_VALUE;
+				}
+			}
+		}
 		if (this.textmode && !textmode) {
 			for (ControlKeys key : ControlKeys.values()) {
-				if (key.text && Gdx.input.isKeyPressed(key.keycode)) {
+				if (isEditingControl(key) && Gdx.input != null && Gdx.input.isKeyPressed(key.keycode)) {
 					suppressedTextControlKeys[key.keycode] = true;
 					keystate[key.keycode] = true;
 					keytime[key.keycode] = Long.MIN_VALUE;
@@ -256,6 +275,16 @@ public class KeyBoardInputProcesseor extends BMSPlayerInputDevice implements Inp
 			}
 		}
 		this.textmode = textmode;
+		if (!textmode) {
+			imeTextMode = false;
+		}
+	}
+
+	private boolean isEditingControl(ControlKeys key) {
+		return imeTextMode || key.text || switch (key) {
+			case UP, DOWN, LEFT, RIGHT, DEL, ESCAPE -> true;
+			default -> false;
+		};
 	}
 	
 	public boolean isReservedKey(int key) {

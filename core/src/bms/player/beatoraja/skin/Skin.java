@@ -72,6 +72,7 @@ public class Skin {
 	private Array<SkinObject> objects = new Array<SkinObject>();
 	private SkinObject[] objectarray = new SkinObject[0];
 	private final Array<Disposable> resources = new Array<>();
+	private SkinTextInput textInput;
 	/**
 	 * 除外されているスキンオブジェクト
 	 */
@@ -402,9 +403,27 @@ public class Skin {
 		renderer = new SkinObjectRenderer(sprite, scissorCamera);
 	}
 
+	public boolean isTextInputActive() {
+		return textInput != null && textInput.isActive();
+	}
+
 	public void mousePressed(MainState state, int button, int x, int y) {
+		if (textInput != null) {
+			textInput.commitIfOutside(x, y);
+		}
 		for (int i = objectarray.length - 1; i >= 0; i--) {
 			final SkinObject obj = objectarray[i];
+			if (obj instanceof SkinText text && text.isEditable() && text.draw && text.getInputBounds().contains(x, y)) {
+				if (textInput == null) {
+					textInput = new SkinTextInput(state.main.getConfig().isImeBridgeEnabled());
+				}
+				if (textInput.focus(state, text)) {
+					return;
+				}
+			}
+			if (textInput != null && textInput.isFinishing()) {
+				return;
+			}
 			if (obj.draw && obj.mousePressed(state, button, x, y)) {
 				break;
 			}
@@ -412,6 +431,9 @@ public class Skin {
 	}
 
 	public void mouseDragged(MainState state, int button, int x, int y) {
+		if (textInput != null && textInput.isFinishing()) {
+			return;
+		}
 		for (int i = objectarray.length - 1; i >= 0; i--) {
 			final SkinObject obj = objectarray[i];
 			if (obj instanceof SkinSlider && obj.draw && obj.mousePressed(state, button, x, y)) {
@@ -421,6 +443,10 @@ public class Skin {
 	}
 
 	public void dispose() {
+		if (textInput != null) {
+			disposeResource(textInput::dispose);
+			textInput = null;
+		}
 		for (SkinObject obj : objects) {
 			if(!obj.isDisposed()) {
 				disposeResource(obj);

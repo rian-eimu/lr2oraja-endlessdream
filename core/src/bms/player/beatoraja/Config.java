@@ -89,6 +89,10 @@ public class Config implements Validatable {
 	 * フォルダランプの有効/無効
 	 */
 	private boolean folderlamp = true;
+	/**
+	 * ネイティブIMEブリッジの有効/無効
+	 */
+	private boolean imeBridgeEnabled = true;
 
 	/**
 	 * オーディオコンフィグ
@@ -1156,6 +1160,14 @@ public class Config implements Validatable {
 
 	public void setUseResolution(boolean useResolution) {
 		this.useResolution = useResolution;
+	}
+
+	public boolean isImeBridgeEnabled() {
+		return imeBridgeEnabled;
+	}
+
+	public void setImeBridgeEnabled(boolean imeBridgeEnabled) {
+		this.imeBridgeEnabled = imeBridgeEnabled;
 	}
 
     public enum DisplayMode {
