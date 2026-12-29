@@ -156,6 +156,10 @@ public class MusicResult extends AbstractResult {
                         logger.info("{}: 疑似BSS/MSS変換が適用されたプレイのためスコア送信をスキップしました。", irc.config.getIrname());
                         continue;
                     }
+                    if (IRUtil.shouldSkipForceLnmodeScoreSend(irc.config.getIrname(), resource.isForceLnmodeApplied())) {
+                        logger.info("{}: Force LNMODE で LN 種別が書き換わったプレイのためスコア送信をスキップしました。", irc.config.getIrname());
+                        continue;
+                    }
                     // 拡張子.bmcの譜面はBMS-IRへのスコア送信を一時的にスキップする（将来廃止予定）
                     if (IRUtil.shouldSkipBmcScoreSend(irc.config.getIrname(), resource.getSongdata())) {
                         logger.info("{}: 拡張子.bmcの譜面のためスコア送信をスキップしました。", irc.config.getIrname());
@@ -163,8 +167,10 @@ public class MusicResult extends AbstractResult {
                     }
                     
                     final boolean pseudoBss = resource.isPseudoBssApplied();
-                    final int baseLnmode = resource.getBMSModel() != null && resource.getBMSModel().containsUndefinedLongNote()
-                            ? resource.getLnmode() : newscore.getMode();
+                    final int baseLnmode = resource.getBMSModel() != null
+                            && (resource.getBMSModel().containsUndefinedLongNote()
+                            || resource.getPlayerConfig().getForceLnmode() != PlayerConfig.FORCE_LNMODE_OFF)
+                            ? ScoreLnmode.of(resource.getBMSModel(), resource.getLnmode()) : newscore.getMode();
                     IRSendStatus status = new IRSendStatus(irc.connection, resource.getSongdata(), newscore,
                             resource.getReplayData(), baseLnmode, pseudoBss, keystrokeOnly);
     				main.irSendStatus.add(status);

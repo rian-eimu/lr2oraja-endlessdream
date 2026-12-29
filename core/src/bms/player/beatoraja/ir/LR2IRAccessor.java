@@ -1,5 +1,6 @@
 package bms.player.beatoraja.ir;
 
+import bms.player.beatoraja.ScoreLnmode;
 import bms.player.beatoraja.ScoreData;
 import bms.player.beatoraja.ScoreDatabaseAccessor;
 import bms.player.beatoraja.modmenu.ImGuiNotify;
@@ -121,7 +122,7 @@ public class LR2IRAccessor {
                 scoreData = ranking.toBeatorajaScoreData(chart);
                 lr2IRRankingCache.put(requestURL, scoreData);
             }
-			ScoreData localScore = scoreDatabaseAccessor.getScoreData(chart.sha256, chart.hasUndefinedLN ? chart.lntype : 0);
+			ScoreData localScore = scoreDatabaseAccessor.getScoreData(chart.sha256, ScoreLnmode.of(chart, chart.lntype));
 			if (localScore != null) {
 				// This is intentional behaivor, see IRScoreData's player definition
 				// and how we use this feature in LeaderBoardBar

@@ -58,6 +58,18 @@ public class IRUtil {
     }
 
     /**
+     * Force LNMODE により LN 種別が書き換わったプレイについて、指定IRへのスコア送信をスキップすべきかどうかを判定する。
+     * 譜面本来と異なる LN 種別でのスコアは rianIR 以外に送信しない。
+     *
+     * @param irName IR名
+     * @param isForceLnmodeApplied Force LNMODE により 1 ノーツ以上の LN 種別が書き換わったかどうか
+     * @return スキップすべきであればtrue
+     */
+    public static boolean shouldSkipForceLnmodeScoreSend(String irName, boolean isForceLnmodeApplied) {
+        return isForceLnmodeApplied && !isRianIR(irName);
+    }
+
+    /**
      * スコア非保存オプション使用時の打鍵数のみ送信において、指定IRへの送信をスキップすべきかどうかを判定する。
      * 打鍵数のみ送信（keystrokeOnly）は rianIR 専用機能であるため、rianIR 以外に送信しない。
      *

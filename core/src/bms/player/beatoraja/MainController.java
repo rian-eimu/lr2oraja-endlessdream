@@ -592,6 +592,18 @@ public class MainController {
 	private void initializeStates() {
 		resource = new PlayerResource(audio, config, player, loudnessAnalyzer);
 
+		// 複写は有効化のたびに一度だけ行う (削除したスコアを起動のたびに戻さない)
+		if (player.getForceLnmode() == PlayerConfig.FORCE_LNMODE_OFF) {
+			player.setForceLnmodeScoreCopied(false);
+		} else if (!player.isForceLnmodeScoreCopied()) {
+			final int copied = playdata.copyDefinedChargeNoteScores(songdb::getSongDatas);
+			// 楽曲DBが未構築などで判断できなかった場合は、次回の起動で複写し直す
+			player.setForceLnmodeScoreCopied(copied >= 0);
+			if (copied > 0) {
+				logger.info("Force LNMODE: CN/HCN指定譜面のスコア {} 件を枠1/2へ複写しました", copied);
+			}
+		}
+
 		try (var perf = PerformanceMetrics.get().Event("MusicSelector constructor")) {
 			selector = new MusicSelector(this, songUpdated);
 		}

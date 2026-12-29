@@ -1,5 +1,6 @@
 package bms.player.beatoraja.rivals;
 
+import bms.player.beatoraja.ScoreLnmode;
 import bms.player.beatoraja.ScoreData;
 import bms.player.beatoraja.ScoreDatabaseAccessor;
 import bms.player.beatoraja.select.ScoreDataCache;
@@ -26,7 +27,12 @@ public final class RivalDataCache extends ScoreDataCache {
 
     @Override
     protected ScoreData readScoreDatasFromSource(SongData song, int lnmode) {
-        ScoreData score = scoreDb.getScoreData(song.getSha256(), song.hasUndefinedLongNote() ? lnmode : 0);
+        final int slot = ScoreLnmode.of(song, lnmode);
+        ScoreData score = scoreDb.getScoreData(song.getSha256(), slot);
+        // Force LNMODE を使わないライバルの CN / HCN 指定譜面の記録は枠 0 にある
+        if (score == null && slot != 0 && slot == ScoreLnmode.definedChargeNoteSlot(song)) {
+            score = scoreDb.getScoreData(song.getSha256(), 0);
+        }
         if (score != null) {
             score.setPlayer(this.playerName);
         }

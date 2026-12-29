@@ -1190,7 +1190,14 @@ public class IntegerPropertyFactory {
 		difficultyfilter_num(221, (state) -> (state.resource.getPlayerConfig().getDifficultyFilter())),
 		lnmode(308, (state) -> {
 			if (state instanceof BMSPlayer || state instanceof MusicResult) {
+				// SongData は譜面本来の LN 種別を保持するため、Force LNMODE 有効時は実際にプレイしている譜面から判断する
+				final bms.model.BMSModel played = state.resource.getBMSModel();
 				SongData model = state.resource.getSongdata();
+				// 毎フレーム評価されるため、譜面のノーツは走査しない
+				if (state.resource.getPlayerConfig().getForceLnmode() != bms.player.beatoraja.PlayerConfig.FORCE_LNMODE_OFF
+						&& played != null && model.hasAnyLongNote()) {
+					return bms.player.beatoraja.ScoreLnmode.of(played, state.resource.getLnmode());
+				}
 				if (model.hasAnyLongNote() && !model.hasUndefinedLongNote()) { // #LNMODE defined
 					if (model.hasLongNote()) {
 						return 0;

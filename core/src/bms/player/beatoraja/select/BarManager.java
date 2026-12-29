@@ -928,23 +928,21 @@ public class BarManager {
                         songBar.setRivalScore(rivalScore);
 					}
 					for(int i = 0;i < MusicSelector.REPLAY;i++) {
-                        songBar.setExistsReplay(i, main.getPlayDataAccessor().existsReplayData(songData.getSha256(), songData.hasUndefinedLongNote(),config.getLnmode(songData.getMode()), i));
+                        songBar.setExistsReplay(i, main.getPlayDataAccessor().existsReplayData(songData.getSha256(), true, ScoreLnmode.of(songData, config.getLnmode(songData.getMode())), i));
 					}
 				} else if (bar instanceof GradeBar && ((GradeBar)bar).existsAllSongs()) {
 					final GradeBar gb = (GradeBar) bar;
 					String[] hash = new String[gb.getSongDatas().length];
-					boolean ln = false;
 					for (int j = 0; j < gb.getSongDatas().length; j++) {
 						hash[j] = gb.getSongDatas()[j].getSha256();
-						ln |= gb.getSongDatas()[j].hasUndefinedLongNote();
 					}
 					CourseDataConstraint[] constraint = gb.getCourseData().getConstraint();
-					final int courseLnmode = config.getCourseLnmode(gb.getSongDatas());
-					gb.setScore(main.getPlayDataAccessor().readScoreData(hash, ln, courseLnmode, 0, constraint));
-					gb.setMirrorScore(main.getPlayDataAccessor().readScoreData(hash, ln, courseLnmode, 1, constraint));
-					gb.setRandomScore(main.getPlayDataAccessor().readScoreData(hash, ln, courseLnmode, 2, constraint));
+					final int courseLnmode = ScoreLnmode.of(gb.getSongDatas(), config.getCourseLnmode(gb.getSongDatas()));
+					gb.setScore(main.getPlayDataAccessor().readScoreData(hash, true, courseLnmode, 0, constraint));
+					gb.setMirrorScore(main.getPlayDataAccessor().readScoreData(hash, true, courseLnmode, 1, constraint));
+					gb.setRandomScore(main.getPlayDataAccessor().readScoreData(hash, true, courseLnmode, 2, constraint));
 					for(int i = 0;i < MusicSelector.REPLAY;i++) {
-						gb.setExistsReplay(i, main.getPlayDataAccessor().existsReplayData(hash, ln ,courseLnmode, i, constraint));
+						gb.setExistsReplay(i, main.getPlayDataAccessor().existsReplayData(hash, true, courseLnmode, i, constraint));
 					}
 				}
 

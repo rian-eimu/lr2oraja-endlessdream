@@ -22,6 +22,8 @@ public class SongData implements Validatable, IpfsInformation {
 	public static final SongData[] EMPTY = new SongData[0];
 	
 	public static final int FEATURE_UNDEFINEDLN = 1;
+	/** {@link BMSModel#getValues()} のキー: Force LNMODE で書き換える前の譜面の LN 種別 (feature ビット) */
+	public static final String VALUE_CHART_LN_FEATURE = "forcelnmode.chartLnFeature";
 	public static final int FEATURE_MINENOTE = 2;
 	public static final int FEATURE_RANDOM = 4;
 	public static final int FEATURE_LONGNOTE = 8;
@@ -218,6 +220,12 @@ public class SongData implements Validatable, IpfsInformation {
 					feature |= FEATURE_MINENOTE;
 				}
 			}
+		}
+		// Force LNMODE で書き換えたモデルでも、feature には譜面本来の LN 種別を保持する
+		// (スコアの参照先は ScoreLnmode が現在の設定から判断する)
+		final String chartLnFeature = model.getValues().get(VALUE_CHART_LN_FEATURE);
+		if (chartLnFeature != null) {
+			feature = (feature & ~longNoteFeatureMask()) | Integer.parseInt(chartLnFeature);
 		}
 		// 不正検知等の比較用に楽曲長(length)は最終playable notes基準にする
 		length = model.getLastNoteTime();
@@ -434,6 +442,11 @@ public class SongData implements Validatable, IpfsInformation {
 
 	public boolean hasUndefinedLongNote() {
 		return (feature & FEATURE_UNDEFINEDLN) != 0;
+	}
+
+	/** feature のうち LN 種別を表すビット */
+	public static int longNoteFeatureMask() {
+		return FEATURE_UNDEFINEDLN | FEATURE_LONGNOTE | FEATURE_CHARGENOTE | FEATURE_HELLCHARGENOTE | FEATURE_HELLLONGNOTE;
 	}
 
 	public boolean hasLongNote() {

@@ -1,6 +1,8 @@
 package bms.player.beatoraja.play;
 
 import bms.model.*;
+import bms.player.beatoraja.PlayerConfig;
+import bms.player.beatoraja.PlayerResource;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
@@ -55,6 +57,55 @@ class PseudoBssConverterTest {
                 "#00156:" + slots16(0, 1, 7, 1),
                 "#00116:" + slots16(8, 3),
         };
+    }
+
+    @Test
+    void skipsWhenChartSpecifiesChargeNoteLnmode() {
+        for (int chartLnmode : new int[] { LongNote.TYPE_CHARGENOTE, LongNote.TYPE_HELLCHARGENOTE }) {
+            String[] body = pseudoBss();
+            String[] lines = new String[body.length + 1];
+            lines[0] = "#LNMODE " + chartLnmode;
+            System.arraycopy(body, 0, lines, 1, body.length);
+            BMSModel model = decode(BMSModel.LNTYPE_CHARGENOTE, lines);
+            assertEquals(chartLnmode, model.getLnmode());
+
+            assertTrue(PseudoBssConverter.convert(model).isEmpty(), "#LNMODE " + chartLnmode);
+            assertEquals(3, scratchNotes(model).size());
+        }
+    }
+
+    private static String[] pseudoBssWithLnmode(int chartLnmode) {
+        List<String> lines = new ArrayList<>(List.of(pseudoBss()));
+        lines.add(0, "#LNMODE " + chartLnmode);
+        return lines.toArray(new String[0]);
+    }
+
+    /** Force LNMODE で譜面側の指定を破棄しても、可否は破棄前の #LNMODE で決まる */
+    @Test
+    void forceLnmodeDecidesByChartLnmodeBeforeClearing() {
+        for (int force : new int[] { PlayerConfig.FORCE_LNMODE_ALWAYS, PlayerConfig.FORCE_LNMODE_LN_TO_CN }) {
+            for (int chartLnmode : new int[] { LongNote.TYPE_LONGNOTE, LongNote.TYPE_HELLLONGNOTE }) {
+                BMSModel model = decode(BMSModel.LNTYPE_CHARGENOTE, pseudoBssWithLnmode(chartLnmode));
+                assertEquals(1, PlayerResource.applyLnOptions(model, force, true).bss(),
+                        "force " + force + " #LNMODE " + chartLnmode);
+            }
+            for (int chartLnmode : new int[] { LongNote.TYPE_CHARGENOTE, LongNote.TYPE_HELLCHARGENOTE }) {
+                BMSModel model = decode(BMSModel.LNTYPE_CHARGENOTE, pseudoBssWithLnmode(chartLnmode));
+                assertTrue(PlayerResource.applyLnOptions(model, force, true).isEmpty(),
+                        "force " + force + " #LNMODE " + chartLnmode);
+                assertEquals(3, scratchNotes(model).size());
+            }
+        }
+    }
+
+    @Test
+    void branchedModelDecidesByOriginalChartLnmode() {
+        BMSModel base = decode(BMSModel.LNTYPE_CHARGENOTE, pseudoBssWithLnmode(LongNote.TYPE_CHARGENOTE));
+        PlayerResource.applyLnOptions(base, PlayerConfig.FORCE_LNMODE_ALWAYS, true);
+        BMSModel branched = decode(BMSModel.LNTYPE_CHARGENOTE, pseudoBss());
+        branched.getValues().putAll(base.getValues());
+
+        assertTrue(PlayerResource.applyLnOptions(branched, PlayerConfig.FORCE_LNMODE_ALWAYS, true).isEmpty());
     }
 
     @Test

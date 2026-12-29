@@ -86,14 +86,7 @@ public class CourseResult extends AbstractResult {
 			List<MainController.IRSendStatus> addedScores = new ArrayList<MainController.IRSendStatus>();
 			Set<String> processedIRs = new HashSet<String>();
 
-			boolean uln = false;
-			for(BMSModel model : resource.getCourseBMSModels()) {
-				if(model.containsUndefinedLongNote()) {
-					uln = true;
-					break;
-				}
-			}
-			final int lnmode = uln ? resource.getCourseLnmode() : 0;
+			final int lnmode = ScoreLnmode.of(resource.getCourseBMSModels(), resource.getCourseLnmode());
 			final boolean pseudoBss = resource.isCoursePseudoBssApplied();
 			final int irLnmode = pseudoBss ? resource.getCourseIrLntype(lnmode) : lnmode;
 			
@@ -125,6 +118,10 @@ public class CourseResult extends AbstractResult {
     				}
     				if (IRUtil.shouldSkipPseudoBssScoreSend(irc.config.getIrname(), pseudoBss)) {
     					logger.info("{}: 疑似BSS/MSS変換が適用されたコースプレイのためスコア送信をスキップしました。", irc.config.getIrname());
+    					continue;
+    				}
+    				if (IRUtil.shouldSkipForceLnmodeScoreSend(irc.config.getIrname(), resource.isCourseForceLnmodeApplied())) {
+    					logger.info("{}: Force LNMODE で LN 種別が書き換わったコースプレイのためスコア送信をスキップしました。", irc.config.getIrname());
     					continue;
     				}
     				// 拡張子.bmcの譜面を含むコースはBMS-IRへのスコア送信を一時的にスキップする（将来廃止予定）

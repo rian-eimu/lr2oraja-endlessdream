@@ -69,4 +69,38 @@ class ScoreDataCacheLnmodeTest {
         assertFalse(cache.existsScoreDataCache(a7, 2));
         assertEquals(2, cache.readScoreData(b14, 2).getMode());
     }
+
+    /** スコア更新後は、更新時と異なる LN MODE でも古いキャッシュを返さない */
+    @Test
+    void updateDiscardsCachesOfOtherLnmodes() {
+        ScoreData[] stored = new ScoreData[1];
+        ScoreDataCache cache = new ScoreDataCache() {
+            @Override
+            protected ScoreData readScoreDatasFromSource(SongData song, int lnmode) {
+                return stored[0];
+            }
+
+            @Override
+            protected void readScoreDatasFromSource(ScoreDataCollector collector, SongData[] songs, int lnmode) {
+                for (SongData song : songs) {
+                    collector.collect(song, stored[0]);
+                }
+            }
+        };
+        SongData song = new SongData();
+        song.setSha256("a");
+        song.setMode(7);
+        song.setFeature(SongData.FEATURE_CHARGENOTE);
+
+        // プレイ前に各 LN MODE で「スコアなし」がキャッシュされる
+        for (int lnmode = 0; lnmode < 4; lnmode++) {
+            assertNull(cache.readScoreData(song, lnmode));
+        }
+        stored[0] = new ScoreData();
+        cache.update(song, 1);
+
+        for (int lnmode = 0; lnmode < 4; lnmode++) {
+            assertSame(stored[0], cache.readScoreData(song, lnmode), "lnmode " + lnmode);
+        }
+    }
 }

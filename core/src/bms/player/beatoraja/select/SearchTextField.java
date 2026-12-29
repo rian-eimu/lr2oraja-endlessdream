@@ -1,5 +1,6 @@
 package bms.player.beatoraja.select;
 
+import bms.player.beatoraja.ScoreLnmode;
 import bms.player.beatoraja.Resolution;
 import bms.player.beatoraja.SpriteBatchHelper;
 import bms.player.beatoraja.input.KeyBoardInputProcesseor.ControlKeys;
@@ -97,11 +98,11 @@ public class SearchTextField extends Stage {
 								if (current instanceof SongBar && ((SongBar) current).existsSong()) {
 									SongData song = ((SongBar) current).getSongData();
 									int lnmode = selector.main.getPlayerResource().getPlayerConfig().getLnmode(song.getMode());
-									selector.main.getPlayDataAccessor().deleteScoreData(song.getSha256(), song.hasUndefinedLongNote(), lnmode);
+									selector.main.getPlayDataAccessor().deleteScoreData(song.getSha256(), true, ScoreLnmode.of(song, lnmode));
 									selector.getScoreDataCache().update(song, lnmode);
 									((SongBar) current).setScore(selector.getScoreDataCache().readScoreData(song, lnmode));
 									textField.setText("");
-									textField.setMessageText("Score Deleted (Mode " + (song.hasUndefinedLongNote() ? lnmode : 0) + ")");
+									textField.setMessageText("Score Deleted (Mode " + ScoreLnmode.of(song, lnmode) + ")");
 									textFieldStyle.messageFontColor = Color.RED;
 									selector.selectedBarMoved();
 									selector.main.getInputProcessor().isControlKeyPressed(ControlKeys.ENTER);
