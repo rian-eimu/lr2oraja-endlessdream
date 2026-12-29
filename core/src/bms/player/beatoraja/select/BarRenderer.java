@@ -139,6 +139,9 @@ public final class BarRenderer {
 			final BarArea ba = bararea[i];
 			boolean on = (i == skin.getCenterBar());
 			if (baro.getBarImages(on, i) == null) {
+				// このスキンに該当スロットのバーがないため、以前のスキンの残存状態をクリアする
+				ba.value = -1;
+				ba.sd = null;
 				continue;
 			}
 			float dx = 0;
