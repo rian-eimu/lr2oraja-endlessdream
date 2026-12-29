@@ -38,6 +38,10 @@ public class IRScoreData {
 	 */
 	public final boolean keystrokeOnly;
 	/**
+	 * Force LNMODE により 1 ノーツ以上の LN 種別が書き換わったプレイかどうか
+	 */
+	public final boolean forceLnmode;
+	/**
 	 * プレイヤーID
 	 */
 	public final String id;
@@ -194,10 +198,24 @@ public class IRScoreData {
 			long avgjudge, int maxcombo, int notes, int passnotes, int minbp, int option, long seed, int assist,
 			int gauge, BMSPlayerInputDevice.Type deviceType, JudgeAlgorithm judgeAlgorithm, BMSPlayerRule rule,
 			String skin, long playtime, boolean pseudoBss, boolean keystrokeOnly) {
+		this(sha256, lntype, id, player, clear, date, epg, lpg, egr, lgr, egd, lgd, ebd, lbd,
+				epr, lpr, ems, lms, avgjudge, maxcombo, notes, passnotes, minbp, option, seed, assist,
+				gauge, deviceType, judgeAlgorithm, rule, skin, playtime, pseudoBss, keystrokeOnly, false);
+	}
+
+	/**
+	 * 実演奏時間・疑似BSS/MSS変換適用フラグ・打鍵数のみ送信フラグ・Force LNMODE適用フラグ付きのIRスコアデータを生成する。
+	 */
+	public IRScoreData(String sha256, int lntype, String id, String player, ClearType clear, long date, int epg,
+			int lpg, int egr, int lgr, int egd, int lgd, int ebd, int lbd, int epr, int lpr, int ems, int lms,
+			long avgjudge, int maxcombo, int notes, int passnotes, int minbp, int option, long seed, int assist,
+			int gauge, BMSPlayerInputDevice.Type deviceType, JudgeAlgorithm judgeAlgorithm, BMSPlayerRule rule,
+			String skin, long playtime, boolean pseudoBss, boolean keystrokeOnly, boolean forceLnmode) {
 		this.sha256 = sha256;
 		this.lntype = toIrLntype(lntype, pseudoBss);
 		this.pseudoBss = pseudoBss || isPseudoBssLntype(this.lntype);
 		this.keystrokeOnly = keystrokeOnly;
+		this.forceLnmode = forceLnmode;
 		this.id = id;
 		this.player = player;
 		this.clear = clear;
@@ -244,10 +262,15 @@ public class IRScoreData {
 	}
 
 	public IRScoreData(ScoreData score, int baseLntype, boolean pseudoBss, boolean keystrokeOnly) {
+		this(score, baseLntype, pseudoBss, keystrokeOnly, false);
+	}
+
+	public IRScoreData(ScoreData score, int baseLntype, boolean pseudoBss, boolean keystrokeOnly, boolean forceLnmode) {
 		this.sha256 = score.getSha256();
 		this.lntype = toIrLntype(baseLntype, pseudoBss);
 		this.pseudoBss = pseudoBss || isPseudoBssLntype(this.lntype);
 		this.keystrokeOnly = keystrokeOnly;
+		this.forceLnmode = forceLnmode;
 		this.id = score.getID();
 		this.player = score.getPlayer();
 		this.clear = ClearType.getClearTypeByID(score.getClear());

@@ -136,7 +136,8 @@ public class CourseResult extends AbstractResult {
     				}
 
     				MainController.IRSendStatus status = new MainController.IRSendStatus(
-    						irc.connection, resource.getCourseData(), irLnmode, pseudoBss, newscore, resource.getCourseReplay());
+    						irc.connection, resource.getCourseData(), irLnmode, pseudoBss, newscore, resource.getCourseReplay(),
+    						resource.isCourseForceLnmodeApplied());
     				main.irSendStatus.add(status);
     				addedScores.add(status);
     			}
