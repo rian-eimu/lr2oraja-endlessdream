@@ -42,6 +42,19 @@ public class BMSPlayer extends MainState {
 	private static final Logger logger = LoggerFactory.getLogger(BMSPlayer.class);
 
 	private BMSModel model;
+	private ChartRecords chartRecords;
+
+	/** プレー開始時点の譜面別記録。未記録の最小BPと最大コンボは実績の0と区別する。 */
+	public record ChartRecords(int clear, Integer minBp, Integer maxCombo, int playCount, int clearCount) {
+		public static ChartRecords from(ScoreData score) {
+			if (score == null) {
+				return new ChartRecords(ClearType.NoPlay.id, null, null, 0, 0);
+			}
+			return new ChartRecords(ClearType.getClearTypeByID(score.getClear()).id,
+					score.getMinbp() == Integer.MAX_VALUE ? null : score.getMinbp(),
+					score.getCombo(), score.getPlaycount(), score.getClearcount());
+		}
+	}
 
 	private LaneRenderer lanerender;
 	private LaneProperty laneProperty;
@@ -752,6 +765,7 @@ public class BMSPlayer extends MainState {
 	}
 
 	public void create() {
+		chartRecords = null;
 		final BMSPlayerMode autoplay = resource.getPlayMode();
 		laneProperty = new LaneProperty(model.getMode());
 		keysound = new KeySoundProcessor(this);
@@ -799,6 +813,7 @@ public class BMSPlayer extends MainState {
 
 		ScoreData score = main.getPlayDataAccessor().readScoreData(model, model.getLntype());
 		logger.info("スコアデータベースからスコア取得");
+		chartRecords = ChartRecords.from(score);
 		final int bestLamp = score != null ? score.getClear() : ClearType.NoPlay.id;
 		if (model.hasConditional() && autoplay.mode != BMSPlayerMode.Mode.PRACTICE && playinfo.doubleoption < 2) {
 			final int[] replayBranches = (autoplay.mode == BMSPlayerMode.Mode.REPLAY && replay != null)
@@ -1590,6 +1605,11 @@ public class BMSPlayer extends MainState {
 	
 	public ReplayData getOptionInformation() {
 		return playinfo;
+	}
+
+	/** 現在の譜面のプレー開始時点の記録。スコアの読み込み前は null。 */
+	public ChartRecords getChartRecords() {
+		return chartRecords;
 	}
 
 	public void update(int judge, long time) {

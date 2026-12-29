@@ -23,6 +23,15 @@ public interface TimerProperty {
 	}
 
 	/**
+	 * タイマー値 (ms) を返す。OFF の場合は {@code Long.MIN_VALUE}。
+	 * 状態が変化しないタイマーは 1 回の評価で済ませられる。
+	 */
+	default long getOrOff(MainState state) {
+		final long micro = getMicro(state);
+		return micro == Long.MIN_VALUE ? Long.MIN_VALUE : micro / 1000;
+	}
+
+	/**
 	 * タイマーIDに依存した処理のためのバックドア
 	 * @return タイマーID (スクリプトによるタイマー定義の場合は {@code Integer.MIN_VALUE})
 	 */
