@@ -24,6 +24,7 @@ public abstract class SkinObject extends DisposableObject {
 	private int[] offset = new int[0];
 
 	private boolean relative;
+	private int offsetcenter;
 
 	/**
 	 * 参照するタイマー定義
@@ -353,11 +354,12 @@ public abstract class SkinObject extends DisposableObject {
 		final TimerProperty timer = dsttimer;
 
 		if (timer != null) {
-			if (timer.isOff(state)) {
+			final long timerValue = timer.getOrOff(state);
+			if (timerValue == Long.MIN_VALUE) {
 				draw = false;
 				return;
 			}
-			time -= timer.get(state);
+			time -= timerValue;
 		}
 
 		final long lasttime = endtime;
@@ -404,16 +406,7 @@ public abstract class SkinObject extends DisposableObject {
 				}
 			}
 
-			for(SkinOffset off : this.off) {
-				if (off != null) {
-					if(!relative) {
-						region.x += off.x - off.w / 2;
-						region.y += off.y - off.h / 2;
-					}
-					region.width += off.w;
-					region.height += off.h;
-				}
-			}
+			applyOffsets(region);
 			return;
 		} else {
 			if (offset.length == 0) {
@@ -421,17 +414,26 @@ public abstract class SkinObject extends DisposableObject {
 				return;
 			}
 			region.set(fixr);
-			for(SkinOffset off : this.off) {
-				if (off != null) {
-					if(!relative) {
-						region.x += off.x - off.w / 2;
-						region.y += off.y - off.h / 2;
-					}
-					region.width += off.w;
-					region.height += off.h;
-				}
-			}
+			applyOffsets(region);
 			return;
+		}
+	}
+
+	private void applyOffsets(Rectangle target) {
+		for (SkinOffset off : this.off) {
+			if (off == null) {
+				continue;
+			}
+			if (!relative) {
+				target.x += off.x - off.w * CENTERX[offsetcenter];
+				target.y += off.y - off.h * CENTERY[offsetcenter];
+			} else if (offsetcenter != 0) {
+				// relative な子オブジェクトも明示的な offsetcenter 指定時はサイズ変更のアンカーを適用する
+				target.x -= off.w * CENTERX[offsetcenter];
+				target.y -= off.h * CENTERY[offsetcenter];
+			}
+			target.width += off.w;
+			target.height += off.h;
 		}
 	}
 
@@ -460,16 +462,7 @@ public abstract class SkinObject extends DisposableObject {
 			}
 		}
 
-		for(SkinOffset off : this.off) {
-			if (off != null) {
-				if(!relative) {
-					clipRegion.x += off.x - off.w / 2;
-					clipRegion.y += off.y - off.h / 2;
-				}
-				clipRegion.width += off.w;
-				clipRegion.height += off.h;
-			}
-		}
+		applyOffsets(clipRegion);
 		clipRegion.x += offsetX;
 		clipRegion.y += offsetY;
 		clip = clipRegion.width > 0 && clipRegion.height > 0;
@@ -736,6 +729,23 @@ public abstract class SkinObject extends DisposableObject {
 
 	public void setRelative(boolean relative) {
 		this.relative = relative;
+	}
+
+	/** オフセットによるサイズ変更の基準点（テンキー配置 1〜9、0 は従来の挙動） */
+	public final int getOffsetCenter() {
+		return offsetcenter;
+	}
+
+	public final void setOffsetCenter(int center) {
+		offsetcenter = center >= 1 && center <= 9 ? center : 0;
+	}
+
+	public static float getOffsetCenterX(int center) {
+		return CENTERX[center >= 1 && center <= 9 ? center : 0];
+	}
+
+	public static float getOffsetCenterY(int center) {
+		return CENTERY[center >= 1 && center <= 9 ? center : 0];
 	}
 
 	/**

@@ -35,6 +35,7 @@ public class JSONSkinLoader extends SkinLoader {
 	protected int bgaExpand = -1;
 
 	protected JsonSkin.Skin sk;
+	private int notesOffsetCenter;
 
 	Map<String, SourceData> sourceMap;
 	Map<String, SkinTextBitmap.SkinTextBitmapSource> bitmapSourceMap;
@@ -197,6 +198,20 @@ public class JSONSkinLoader extends SkinLoader {
 					}
 				}
 				header.setCustomOffsets(offsets);
+
+				SkinHeader.CustomNumber[] numbers = new SkinHeader.CustomNumber[sk.number.length];
+				for (int i = 0; i < sk.number.length; i++) {
+					JsonSkin.CustomNumber pr = sk.number[i];
+					numbers[i] = new SkinHeader.CustomNumber(pr.name, pr.min, pr.max, pr.def);
+					for(JsonSkin.Category category : sk.category) {
+						for(int index = 0;index < category.item.length;index++) {
+							if(category.item[index].equals(pr.category)) {
+								categories.get(category)[index] = numbers[i];
+							}
+						}
+					}
+				}
+				header.setCustomNumbers(numbers);
 				
 				SkinHeader.CustomCategory[] category = new SkinHeader.CustomCategory[sk.category.length];
 				for(int i = 0;i < sk.category.length;i++) {
@@ -276,6 +291,8 @@ public class JSONSkinLoader extends SkinLoader {
 	}
 
 	protected Skin loadJsonSkin(SkinHeader header, JsonSkin.Skin sk, SkinType type, SkinConfig.Property property, Path p){
+		this.sk = sk;
+		notesOffsetCenter = property != null ? property.getNotesOffsetCenter() : 0;
 		Skin skin = null;
 		try (var perf = PerformanceMetrics.get().Event("Load JSON skin: " + p)) {
 			Resolution src = HD;
@@ -443,7 +460,15 @@ public class JSONSkinLoader extends SkinLoader {
 		return key.toString();
 	}
 
+	int resolveOffsetCenter(SkinObject obj, JsonSkin.Destination dst) {
+		if (obj instanceof bms.player.beatoraja.play.SkinNote && notesOffsetCenter != 0) {
+			return notesOffsetCenter;
+		}
+		return dst.offsetcenter;
+	}
+
 	private void setDestination(Skin skin, SkinObject obj, JsonSkin.Destination dst) {
+		obj.setOffsetCenter(resolveOffsetCenter(obj, dst));
 		JsonSkin.Animation prev = null;
 		for (JsonSkin.Animation a : dst.dst) {
 			if (prev == null) {

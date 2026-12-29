@@ -24,6 +24,7 @@ public class JsonSkin {
 		public Property[] property = new Property[0];
 		public Filepath[] filepath = new Filepath[0];
 		public Offset[] offset = new Offset[0];
+		public CustomNumber[] number = new CustomNumber[0];
 		public Source[] source = new Source[0];
 		public Font[] font = new Font[0];
 		public Image[] image = new Image[0];
@@ -85,6 +86,17 @@ public class JsonSkin {
 		public boolean h;
 		public boolean r;
 		public boolean a;
+	}
+
+	/**
+	 * スキン設定画面で編集する数値オプション (JSON/Luaのキーは "number")
+	 */
+	public static class CustomNumber {
+		public String category;
+		public String name;
+		public int min;
+		public int max;
+		public int def;
 	}
 
 	public static class Category {
@@ -459,6 +471,8 @@ public class JsonSkin {
 		public int loop;
 		public int center;
 		public int offset;
+		/** オフセットによるサイズ変更基準点 (1〜9: テンキー配置、0: 従来挙動) */
+		public int offsetcenter;
 		public int[] offsets = new int[0];
 		public int stretch = -1;
 		public DestinationOption[] op = new DestinationOption[0];
