@@ -86,6 +86,7 @@ public final class SkinTimingVisualizer extends SkinObject {
 		if(resource.getBMSModel() != model) {
 			model = resource.getBMSModel();
 			judgeArea = getJudgeArea(resource);
+			Optional.ofNullable(backtex).ifPresent(t -> t.getTexture().dispose());
 
 			// BMSModel毎に背景テクスチャ生成
 			int pwidth = center * 2 + 1;

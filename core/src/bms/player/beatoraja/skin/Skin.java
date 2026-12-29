@@ -96,6 +96,10 @@ public class Skin {
 
 	private final IntMap<CustomEvent> customEvents = new IntMap<CustomEvent>();
 	private final IntMap<CustomTimer> customTimers = new IntMap<CustomTimer>();
+	/** フレーム毎更新用の ID 順スナップショット（マップ変更時のみ再構築） */
+	private CustomTimer[] orderedCustomTimers = new CustomTimer[0];
+	private CustomEvent[] orderedCustomEvents = new CustomEvent[0];
+	private boolean customObjectsChanged;
 
 	/**
 	 * デバッグ用
@@ -845,6 +849,7 @@ public class Skin {
 
 	public void addCustomEvent(CustomEvent event) {
 		customEvents.put(event.getId(), event);
+		customObjectsChanged = true;
 	}
 
 	public void executeCustomEvent(MainState state, int id, int arg1, int arg2) {
@@ -855,6 +860,7 @@ public class Skin {
 
 	public void addCustomTimer(CustomTimer timer) {
 		customTimers.put(timer.getId(), timer);
+		customObjectsChanged = true;
 	}
 
 	/**
@@ -885,6 +891,7 @@ public class Skin {
 			CustomTimer timer = new CustomTimer(id, null);
 			timer.setMicroTimer(time);
 			customTimers.put(id, timer);
+			customObjectsChanged = true;
 		}
 	}
 
@@ -903,11 +910,28 @@ public class Skin {
 	 * @param state MainState
 	 */
 	public void updateCustomObjects(MainState state) {
-		for (IntMap.Entry<CustomTimer> timer : customTimers) {
-			timer.value.update(state);
+		// タイマー関数やイベント実行中に setMicroCustomTimer でタイマーが追加されることがあるため、
+		// IntMap の反復破壊を避けて ID 順スナップショットを走査する
+		if (customObjectsChanged) {
+			customObjectsChanged = false;
+			orderedCustomTimers = ordered(customTimers, CustomTimer[]::new);
+			orderedCustomEvents = ordered(customEvents, CustomEvent[]::new);
 		}
-		for (IntMap.Entry<CustomEvent> event : customEvents) {
-			event.value.update(state);
+		for (CustomTimer timer : orderedCustomTimers) {
+			timer.update(state);
 		}
+		for (CustomEvent event : orderedCustomEvents) {
+			event.update(state);
+		}
+	}
+
+	private static <T> T[] ordered(IntMap<T> map, java.util.function.IntFunction<T[]> array) {
+		int[] ids = new IntMap.Keys(map).toArray().toArray();
+		Arrays.sort(ids);
+		T[] result = array.apply(ids.length);
+		for (int i = 0; i < ids.length; i++) {
+			result[i] = map.get(ids[i]);
+		}
+		return result;
 	}
 }
