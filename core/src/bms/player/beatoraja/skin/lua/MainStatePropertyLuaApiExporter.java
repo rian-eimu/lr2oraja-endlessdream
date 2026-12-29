@@ -72,6 +72,11 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 		table.set("exscore", zeroArg(() -> LuaDouble.valueOf(state.getScoreDataProperty().getNowEXScore())));
 		table.set("rate_best", zeroArg(() -> LuaDouble.valueOf(state.getScoreDataProperty().getNowBestScoreRate())));
 		table.set("exscore_best", zeroArg(() -> LuaDouble.valueOf(state.getScoreDataProperty().getBestScore())));
+		table.set("clear_best", chartRecord(BMSPlayer.ChartRecords::clear));
+		table.set("minbp_best", chartRecord(BMSPlayer.ChartRecords::minBp));
+		table.set("maxcombo_best", chartRecord(BMSPlayer.ChartRecords::maxCombo));
+		table.set("playcount", chartRecord(BMSPlayer.ChartRecords::playCount));
+		table.set("clearcount", chartRecord(BMSPlayer.ChartRecords::clearCount));
 		table.set("rate_rival", zeroArg(() -> LuaDouble.valueOf(state.getScoreDataProperty().getRivalScoreRate())));
 		table.set("exscore_rival", zeroArg(() -> LuaDouble.valueOf(state.getScoreDataProperty().getRivalScore())));
 		table.set("volume_sys", zeroArg(() -> LuaDouble.valueOf(state.main.getConfig().getAudioConfig().getSystemvolume())));
@@ -117,6 +122,15 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 				return supplier.get();
 			}
 		};
+	}
+
+	// スキンの読み込み後に記録が確定するため、関数を呼び出すたびに参照する。
+	private ZeroArgFunction chartRecord(java.util.function.Function<BMSPlayer.ChartRecords, Integer> read) {
+		return zeroArg(() -> {
+			var records = state instanceof BMSPlayer player ? player.getChartRecords() : null;
+			Integer value = records != null ? read.apply(records) : null;
+			return value != null ? LuaInteger.valueOf(value) : LuaValue.NIL;
+		});
 	}
 
 	private LuaValue getGauge() {
@@ -209,7 +223,7 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 		@Override
 		public LuaValue call(LuaValue value) {
 			SkinObject.SkinOffset offset = state.getOffsetValue(value.toint());
-			LuaTable offsetTable = new LuaTable();
+			LuaTable offsetTable = new LuaTable(0, 6);
 			offsetTable.set("x", offset.x);
 			offsetTable.set("y", offset.y);
 			offsetTable.set("w", offset.w);

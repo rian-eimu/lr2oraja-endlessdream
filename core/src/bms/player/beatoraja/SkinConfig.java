@@ -80,6 +80,23 @@ public class SkinConfig implements Validatable {
 		 * 設定項目名-オフセットのセット
 		 */
 		private Offset[] offset = new Offset[0];
+		/**
+		 * 設定項目名-カスタム数値のセット
+		 */
+		private NumberValue[] number = new NumberValue[0];
+		private int notesOffsetCenter;
+
+		/** 0 はスキン既定値に従う。2/5/8 はノーツサイズ変更の基準を下/中央/上に固定する。 */
+		public int getNotesOffsetCenter() {
+			return notesOffsetCenter;
+		}
+
+		public void setNotesOffsetCenter(int center) {
+			notesOffsetCenter = switch (center) {
+				case 2, 5, 8 -> center;
+				default -> 0;
+			};
+		}
 
 		public Option[] getOption() {
 			return option;
@@ -104,8 +121,17 @@ public class SkinConfig implements Validatable {
 		public void setOffset(Offset[] offset) {
 			this.offset = offset;
 		}
+
+		public NumberValue[] getNumber() {
+			return number;
+		}
+
+		public void setNumber(NumberValue[] number) {
+			this.number = number;
+		}
 		
 		public boolean validate() {
+			setNotesOffsetCenter(notesOffsetCenter);
 			if(option == null) {
 				option = new Option[0];
 			}
@@ -120,6 +146,11 @@ public class SkinConfig implements Validatable {
 				offset = new Offset[0];
 			}
 			offset = Validatable.removeInvalidElements(offset);
+
+			if(number == null) {
+				number = new NumberValue[0];
+			}
+			number = Validatable.removeInvalidElements(number);
 			
 			return true;
 		}
@@ -154,6 +185,16 @@ public class SkinConfig implements Validatable {
 		public int r;
 		public int a;
 		
+		@Override
+		public boolean validate() {
+			return name != null && name.length() > 0;
+		}
+	}
+
+	public static class NumberValue implements Validatable {
+		public String name;
+		public int value;
+
 		@Override
 		public boolean validate() {
 			return name != null && name.length() > 0;
