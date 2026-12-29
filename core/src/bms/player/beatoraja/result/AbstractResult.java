@@ -71,6 +71,12 @@ public abstract class AbstractResult extends MainState {
 		super(main);
 		timingDistribution = new TimingDistribution(distRange);
 	}
+
+	/** スキンプレビューのデモ画面用 */
+	protected AbstractResult(MainController main, bms.player.beatoraja.TimerManager timer, bms.player.beatoraja.PlayerResource resource) {
+		super(main, timer, resource);
+		timingDistribution = new TimingDistribution(distRange);
+	}
 	
 	public ReplayStatus getReplayStatus(int index) {
 		return saveReplay[index];

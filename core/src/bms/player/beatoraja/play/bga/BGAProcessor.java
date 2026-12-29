@@ -417,7 +417,9 @@ public class BGAProcessor {
 	 */
 	public void setMisslayerTme(long time) {
 		misslayertime = time;
-		getMisslayerduration = player.getMisslayerDuration();
+		if (player != null) {
+			getMisslayerduration = player.getMisslayerDuration();
+		}
 	}
 
 	public void stop() {

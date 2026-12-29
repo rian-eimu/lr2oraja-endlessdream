@@ -69,7 +69,7 @@ public class BMSPlayer extends MainState {
 	 */
 	private ReplayData replay = null;
 
-	private final FloatArray[] gaugelog;
+	private FloatArray[] gaugelog;
 
 	private int playspeed = 100;
 
@@ -111,6 +111,133 @@ public class BMSPlayer extends MainState {
 	private double conditionalInitialTotal;
 	private int conditionalFreq = 100;
 	private java.util.function.Consumer<BMSModel> conditionalModifierApplier;
+	/** スキンプレビューのデモ画面で無音オーディオを差し替えるためのドライバ */
+	private bms.player.beatoraja.audio.AudioDriver keysoundDriver;
+
+	/** スキンプレビューのデモ画面用 */
+	protected BMSPlayer(MainController main, TimerManager timer, PlayerResource resource, bms.player.beatoraja.audio.AudioDriver keysound) {
+		super(main, timer, resource);
+		this.model = resource.getBMSModel();
+		this.keysoundDriver = keysound;
+		playtime = model.getLastTime() + TIME_MARGIN;
+	}
+
+	bms.player.beatoraja.audio.AudioDriver getKeysoundDriver() {
+		return keysoundDriver != null ? keysoundDriver : main.getAudioProcessor();
+	}
+
+	/** スキンプレビューのデモ画面用：譜面・ゲージ・判定・レーン描画を初期化する */
+	protected final void prepareDemoPlay(int gaugeType) {
+		for (TimeLine tl : model.getAllTimeLines()) {
+			for (int lane = 0; lane < model.getMode().key; lane++) {
+				for (Note note : new Note[] { tl.getNote(lane), tl.getHiddenNote(lane) }) {
+					if (note != null) {
+						note.setState(0);
+						note.setMicroPlayTime(0);
+					}
+				}
+			}
+		}
+		laneProperty = new LaneProperty(model.getMode());
+		gauge = GrooveGauge.create(model, gaugeType, resource);
+		gaugelog = new FloatArray[gauge.getGaugeTypeLength()];
+		for (int i = 0; i < gaugelog.length; i++) {
+			gaugelog[i] = new FloatArray(playtime / 500 + 2);
+		}
+		judge = new JudgeManager(this);
+		keyinput = new KeyInputProccessor(this, laneProperty);
+		if (lanerender != null) {
+			lanerender.init(model);
+		} else {
+			lanerender = new LaneRenderer(this, model);
+		}
+		judge.init(model, resource);
+		rhythm = new RhythmTimerProcessor(model, getSkin() instanceof PlaySkin skin
+				&& (skin.getNoteExpansionRate()[0] != 100 || skin.getNoteExpansionRate()[1] != 100));
+		bga = resource.getBGAManager();
+		if (getSkin() instanceof PlaySkin skin) {
+			skin.pomyu.init();
+		}
+		state = STATE_PRELOAD;
+		prevtime = 0;
+	}
+
+	/**
+	 * オートプレイで対象ノーツを押すかどうか。スキンプレビューのデモ画面でミスや閉店を再現するときに false を返す。
+	 */
+	protected boolean autoplayPresses(Note note) {
+		return true;
+	}
+
+	/**
+	 * スキンプレビューのデモ画面を 1 フレーム進める（ロード → READY → プレイ → 完奏/閉店 → フェードアウト）。
+	 *
+	 * @return フェードアウト（閉店時は close 時間）が終わったら true
+	 */
+	protected final boolean advanceDemoPlay() {
+		final PlaySkin skin = (PlaySkin) getSkin();
+		final long micronow = timer.getNowMicroTime();
+		if (micronow > skin.getInput() * 1000L) {
+			timer.switchTimer(TIMER_STARTINPUT, true);
+		}
+		boolean finished = false;
+		switch (state) {
+			case STATE_PRELOAD -> {
+				if (micronow > (skin.getLoadstart() + skin.getLoadend()) * 1000L) {
+					state = STATE_READY;
+					timer.setTimerOn(TIMER_READY);
+				}
+				if (!timer.isTimerOn(TIMER_PM_CHARA_1P_NEUTRAL) || !timer.isTimerOn(TIMER_PM_CHARA_2P_NEUTRAL)) {
+					timer.setTimerOn(TIMER_PM_CHARA_1P_NEUTRAL);
+					timer.setTimerOn(TIMER_PM_CHARA_2P_NEUTRAL);
+				}
+			}
+			case STATE_READY -> {
+				if (timer.getNowTime(TIMER_READY) > skin.getPlaystart()) {
+					state = STATE_PLAY;
+					timer.setMicroTimer(TIMER_PLAY, micronow);
+					timer.setMicroTimer(TIMER_RHYTHM, micronow);
+				}
+			}
+			case STATE_PLAY -> {
+				final long ptime = timer.getNowTime(TIMER_PLAY);
+				judge.update(timer.getNowMicroTime(TIMER_PLAY));
+				rhythm.update(this, micronow - prevtime, lanerender.getNowBPM(), practice.getPracticeProperty().freq);
+				for (int i = 0; i < gaugelog.length; i++) {
+					if (gaugelog[i].size <= ptime / 500) {
+						gaugelog[i].add(gauge.getValue(i));
+					}
+				}
+				timer.switchTimer(TIMER_GAUGE_MAX_1P, gauge.getGauge().isMax());
+				skin.pomyu.updateTimer(this);
+				if (gauge.isFailed()) {
+					state = STATE_FAILED;
+					timer.setTimerOn(TIMER_FAILED);
+				} else if (ptime > playtime) {
+					state = STATE_FINISHED;
+					timer.setTimerOn(TIMER_MUSIC_END);
+					for (int i = TIMER_PM_CHARA_1P_NEUTRAL; i <= TIMER_PM_CHARA_2P_BAD; i++) {
+						timer.setTimerOff(i);
+					}
+					timer.setTimerOff(TIMER_PM_CHARA_DANCE);
+				} else if (playtime - TIME_MARGIN < ptime) {
+					timer.switchTimer(TIMER_ENDOFNOTE_1P, true);
+				}
+			}
+			case STATE_FINISHED -> {
+				if (timer.getNowTime(TIMER_MUSIC_END) > skin.getFinishMargin()) {
+					timer.switchTimer(TIMER_FADEOUT, true);
+				}
+				finished = timer.getNowTime(TIMER_FADEOUT) > skin.getFadeout();
+			}
+			case STATE_FAILED -> finished = timer.getNowTime(TIMER_FAILED) > skin.getClose();
+			default -> {
+			}
+		}
+		keyinput.input();
+		prevtime = micronow;
+		return finished;
+	}
 
 	public BMSPlayer(MainController main, PlayerResource resource) {
 		super(main);

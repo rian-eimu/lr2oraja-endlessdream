@@ -36,7 +36,7 @@ import imgui.ImGui;
  *
  * @author exch
  */
-public final class MusicSelector extends MainState {
+public class MusicSelector extends MainState {
 	private static final Logger logger = LoggerFactory.getLogger(MusicSelector.class);
 
 	// TODO　ミラーランダム段位のスコア表示
@@ -93,7 +93,7 @@ public final class MusicSelector extends MainState {
 
 	private ScoreDataCache scorecache;
 
-	private RankingData currentir;
+	protected RankingData currentir;
 	/**
 	 * ランキング表示位置
 	 */
@@ -114,6 +114,25 @@ public final class MusicSelector extends MainState {
 	private PixmapResourcePool banners;
 
 	private PixmapResourcePool stagefiles;
+
+	/** スキンプレビューのデモ画面用 */
+	protected MusicSelector(MainController main, TimerManager timer, PlayerResource resource) {
+		super(main, timer, resource);
+		this.config = resource.getPlayerConfig();
+		scorecache = new ScoreDataCache() {
+			@Override
+			protected ScoreData readScoreDatasFromSource(SongData song, int lnmode) {
+				return null;
+			}
+
+			@Override
+			protected void readScoreDatasFromSource(ScoreDataCollector collector, SongData[] songs, int lnmode) {
+			}
+		};
+		bar = new BarRenderer(this, manager);
+		banners = new PixmapResourcePool(resource.getConfig().getBannerPixmapGen());
+		stagefiles = new PixmapResourcePool(resource.getConfig().getStagefilePixmapGen());
+	}
 
 	public MusicSelector(MainController main, boolean songUpdated) {
 		super(main);

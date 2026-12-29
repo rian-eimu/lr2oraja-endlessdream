@@ -167,6 +167,11 @@ public final class GrooveGauge {
 		return gauges[type].isQualified();
 	}
 
+	/** ゲージが 0 になり閉店状態かどうかを返す */
+	public boolean isFailed() {
+		return getValue() == 0f;
+	}
+
 	public int getType() {
 		return  type;
 	}

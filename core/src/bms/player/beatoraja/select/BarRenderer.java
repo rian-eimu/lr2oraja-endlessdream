@@ -577,6 +577,13 @@ public final class BarRenderer {
 		}
 	}
 
+	/** スキンプレビューのデモ画面向けにカーソル移動とスクロールアニメーションを発火する */
+	public void moveCursor(boolean increase) {
+		duration = System.currentTimeMillis() + durationlow;
+		angle = increase ? durationlow : -durationlow;
+		manager.move(increase);
+	}
+
 	public void resetInput() {
 		long l = System.currentTimeMillis();
 		if (l > duration) {

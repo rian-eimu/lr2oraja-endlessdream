@@ -515,6 +515,12 @@ public final class PlayerResource {
 	public BMSModel getBMSModel() {
 		return model;
 	}
+
+	/** スキンプレビューのデモ画面向けに譜面モデルを直接設定する */
+	public void setBMSModel(BMSModel model) {
+		this.model = model;
+		this.orgmode = model != null ? model.getMode() : null;
+	}
 	
 	public long getMarginTime() {
 		return marginTime;
@@ -602,8 +608,23 @@ public final class PlayerResource {
 		return true;
 	}
 
+	private int[] courseTimingDistribution;
+
 	public BMSModel[] getCourseBMSModels() {
 		return course;
+	}
+
+	/** スキンプレビューのデモ画面向けにコース譜面モデルを設定する */
+	public void setCourseBMSModels(BMSModel[] models) {
+		this.course = models;
+	}
+
+	public int[] getCourseTimingDistribution() {
+		return courseTimingDistribution;
+	}
+
+	public void setCourseTimingDistribution(int[] distribution) {
+		this.courseTimingDistribution = distribution;
 	}
 
 	/**

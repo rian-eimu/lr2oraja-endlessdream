@@ -137,7 +137,7 @@ public class JudgeManager {
 
     public JudgeManager(BMSPlayer main) {
         this.main = main;
-        this.keysound = main.main.getAudioProcessor();
+        this.keysound = main.getKeysoundDriver();
     }
 
     public void init(BMSModel model, PlayerResource resource) {
@@ -708,7 +708,7 @@ public class JudgeManager {
                     keysound.play(note, getKeyVolume(), 0);
                 }
 
-                if (autoplay) {
+                if (autoplay && main.autoplayPresses(note)) {
                     // ここにオートプレイ処理を入れる
                     if (note instanceof NormalNote && note.getState() == 0) {
                         auto_presstime[state.laneassign[0]] = now;

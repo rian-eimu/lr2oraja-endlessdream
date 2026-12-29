@@ -1,26 +1,39 @@
 package bms.player.beatoraja.config;
 
-import java.util.logging.Logger;
+import java.util.List;
+import java.util.Locale;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import bms.player.beatoraja.MainState;
+import bms.player.beatoraja.preview.PreviewContext;
 import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.Skin.SkinObjectRenderer;
 import bms.player.beatoraja.skin.SkinObject;
 import bms.player.beatoraja.skin.SkinRenderTarget;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator;
+import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator.FreeTypeFontParameter;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.math.Matrix4;
 
 /**
  * SkinConfiguration上で選択中スキンを縮小表示するプレビュー。
+ *
+ * <p>デモ画面の操作はキー(F7-F11)か、スキンに置いたボタンのイベント(preview_restart / preview_pause /
+ * preview_seek / preview_scenario)で行う。このオブジェクト自体はクリックを受け取らない。
+ * 一時停止中と操作した直後は、状態・時刻・シナリオ・操作キーを下端に表示する。</p>
  */
 public class SkinPreview extends SkinObject {
+	private static final Logger logger = LoggerFactory.getLogger(SkinPreview.class);
 
 	private SkinConfiguration configuration;
 	private SpriteBatch previewBatch;
@@ -33,6 +46,11 @@ public class SkinPreview extends SkinObject {
 	private final SkinRenderTarget renderTarget = new SkinRenderTarget();
 	private final Matrix4 savedProjection = new Matrix4(), savedTransform = new Matrix4();
 	private final Matrix4 projection = new Matrix4(), identity = new Matrix4();
+	/** 操作してから状態を表示しておく時間(ms) */
+	static final long OVERLAY_MILLIS = 2500;
+	private BitmapFont overlayFont;
+	private int overlayFontSize;
+	private Texture blank;
 
 	@Override
 	public void prepare(long time, MainState state) {
@@ -67,7 +85,7 @@ public class SkinPreview extends SkinObject {
 			renderPreview(previewSkin);
 		} catch (Throwable e) {
 			disabled = true;
-			Logger.getGlobal().warning("スキンプレビュー描画に失敗しました : " + e.getMessage());
+			logger.warn("スキンプレビュー描画に失敗しました", e);
 		} finally {
 			currentBatch.begin();
 		}
@@ -89,8 +107,19 @@ public class SkinPreview extends SkinObject {
 			previewBatch.setTransformMatrix(identity);
 			try {
 				previewBatch.begin();
-				previewSkin.updateCustomObjects(configuration);
-				previewSkin.drawAllObjectsSafely(previewBatch, configuration);
+				final PreviewContext context = configuration.getPreviewContext();
+				if (context != null && context.skin() == previewSkin) {
+					// デモ画面の上で、専用のタイマーで動かす
+					context.renderFrame(previewBatch);
+					if (context.isPaused() || configuration.millisSincePreviewControl() < OVERLAY_MILLIS) {
+						drawOverlay(context, width, height);
+					}
+				} else {
+					configuration.withPreviewOffsets(previewSkin, () -> {
+						previewSkin.updateCustomObjects(configuration);
+						previewSkin.drawAllObjectsSafely(previewBatch, configuration);
+					});
+				}
 			} finally {
 				try { if (previewBatch.isDrawing()) previewBatch.end(); }
 				finally {
@@ -99,6 +128,71 @@ public class SkinPreview extends SkinObject {
 				}
 			}
 		}
+	}
+
+	/** 状態の表示(プレビューの座標で、下端に半透明の帯) */
+	private void drawOverlay(PreviewContext context, int width, int height) {
+		final int size = Math.max(10, height / 30);
+		if (overlayFont == null || overlayFontSize != size) {
+			if (overlayFont != null) {
+				overlayFont.dispose();
+			}
+			overlayFontSize = size;
+			overlayFont = createOverlayFont(size);
+		}
+		if (blank == null) {
+			final Pixmap pixmap = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
+			pixmap.setColor(Color.WHITE);
+			pixmap.fill();
+			blank = new Texture(pixmap);
+			pixmap.dispose();
+		}
+		final float lineHeight = size * 1.4f;
+		final float barHeight = lineHeight * 2 + size * 0.6f;
+		final Color previous = previewBatch.getColor().cpy();
+		previewBatch.setColor(0f, 0f, 0f, 0.65f);
+		previewBatch.draw(blank, 0, 0, width, barHeight);
+		previewBatch.setColor(previous);
+
+		final float x = size * 0.6f;
+		overlayFont.setColor(Color.WHITE);
+		overlayFont.draw(previewBatch, overlayStatus(context), x, barHeight - size * 0.4f);
+		overlayFont.setColor(0.75f, 0.75f, 0.75f, 1f);
+		overlayFont.draw(previewBatch, overlayHints(), x, barHeight - size * 0.4f - lineHeight);
+	}
+
+	static String overlayStatus(PreviewContext context) {
+		final long time = Math.max(0, context.time());
+		final StringBuilder sb = new StringBuilder();
+		sb.append(context.isPaused() ? "PAUSED" : "PLAYING");
+		sb.append(String.format(Locale.ROOT, "   %d:%02d.%d", time / 60000, time / 1000 % 60, time / 100 % 10));
+		final List<String> scenarios = context.scenarios();
+		if (!scenarios.isEmpty()) {
+			sb.append("   [").append(context.scenario() + 1).append('/').append(scenarios.size()).append("] ")
+					.append(scenarios.get(context.scenario()));
+		}
+		return sb.toString();
+	}
+
+	private String overlayHints() {
+		return "F7 restart   F8 pause   F9/F10 -/+" + SkinConfiguration.PREVIEW_SEEK_MILLIS / 1000 + "s   F11 scenario";
+	}
+
+	private BitmapFont createOverlayFont(int size) {
+		try {
+			final FreeTypeFontGenerator generator = new FreeTypeFontGenerator(
+					Gdx.files.internal(configuration.main.getConfig().getSystemfontpath()));
+			try {
+				final FreeTypeFontParameter parameter = new FreeTypeFontParameter();
+				parameter.size = size;
+				return generator.generateFont(parameter);
+			} finally {
+				generator.dispose();
+			}
+		} catch (Throwable e) {
+			logger.warn("スキンプレビューのフォントを読み込めません : {}", e.getMessage());
+		}
+		return new BitmapFont();
 	}
 
 	private void ensureFrameBuffer(int width, int height) {
@@ -132,6 +226,13 @@ public class SkinPreview extends SkinObject {
 			previewBatch.dispose();
 			previewBatch = null;
 		}
+		if (overlayFont != null) {
+			overlayFont.dispose();
+			overlayFont = null;
+		}
+		if (blank != null) {
+			blank.dispose();
+			blank = null;
+		}
 	}
 }
-
