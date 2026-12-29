@@ -424,10 +424,24 @@ public class Skin {
 			if (textInput != null && textInput.isFinishing()) {
 				return;
 			}
-			if (obj.draw && obj.mousePressed(state, button, x, y)) {
-				break;
+			if (obj.draw && obj.isPanelActive(state) && obj.mousePressed(state, button, x, y)) {
+				return;
 			}
 		}
+		state.mousePressedOutside(button, x, y);
+	}
+
+	/**
+	 * 指定座標に、指定タイマーで描画されているオブジェクトがあるか (LR2 パネルの範囲判定用)
+	 */
+	public boolean containsObjectWithTimer(int timerId, int x, int y) {
+		for (SkinObject obj : objectarray) {
+			final TimerProperty timer = obj.getDestinationTimer();
+			if (obj.draw && timer != null && timer.getTimerId() == timerId && obj.region.contains(x, y)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	public void mouseDragged(MainState state, int button, int x, int y) {
@@ -436,7 +450,7 @@ public class Skin {
 		}
 		for (int i = objectarray.length - 1; i >= 0; i--) {
 			final SkinObject obj = objectarray[i];
-			if (obj instanceof SkinSlider && obj.draw && obj.mousePressed(state, button, x, y)) {
+			if (obj instanceof SkinSlider && obj.draw && obj.isPanelActive(state) && obj.mousePressed(state, button, x, y)) {
 				break;
 			}
 		}

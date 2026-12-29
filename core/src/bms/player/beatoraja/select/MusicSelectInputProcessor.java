@@ -174,6 +174,7 @@ public final class MusicSelectInputProcessor {
         if (input.startPressed() && !input.isSelectPressed()) {
             bar.resetInput();
             // show play option
+            select.releaseClickPanel();
             select.setPanelState(1);
             if(isOptionKeyReleased) {
                 isOptionKeyPressed = true;
@@ -266,6 +267,7 @@ public final class MusicSelectInputProcessor {
         } else if (input.isSelectPressed() && !input.startPressed()) {
             bar.resetInput();
             // show assist option
+            select.releaseClickPanel();
             select.setPanelState(2);
             if(isOptionKeyReleased) {
                 isOptionKeyPressed = true;
@@ -303,6 +305,7 @@ public final class MusicSelectInputProcessor {
         } else if (input.getControlKeyState(ControlKeys.NUM5) || (input.startPressed() && input.isSelectPressed())) {
             bar.resetInput();
             // show detail option
+            select.releaseClickPanel();
             select.setPanelState(3);
             if(isOptionKeyReleased) {
                 isOptionKeyPressed = true;
@@ -347,6 +350,14 @@ public final class MusicSelectInputProcessor {
             }
             if (property.isPressed(input, NOTESDISPLAYTIMING_AUTOADJUST, true)) {
                 select.executeEvent(EventType.notesdisplaytimingautoadjust);
+            }
+        } else if (select.getClickPanel() != 0) {
+            // クリックで開いたパネルを表示中: 曲リストの操作は受け付けず、ESC で閉じる
+            bar.resetInput();
+            input.resetScroll();
+            select.setPanelState(select.getClickPanel());
+            if (input.isControlKeyPressed(ControlKeys.ESCAPE)) {
+                select.closePanel();
             }
         } else {
             bar.input();
