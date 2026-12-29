@@ -108,7 +108,7 @@ public class LaneRenderer {
 		double cscr = 1.0;
 		double cspd = 1.0;
 		for (TimeLine tl : model.getAllTimeLines()) {
-			if (cbpm != tl.getBPM() || tl.getStop() > 0 || cscr != tl.getScroll() || cspd != tl.getSpeed() || tl.hasSpeedObj() || tl.getSectionLine()) {
+			if (cbpm != tl.getBPM() || tl.getMicroStop() > 0 || cscr != tl.getScroll() || cspd != tl.getSpeed() || tl.hasSpeedObj() || tl.getSectionLine()) {
 				tls.add(tl);
 			} else if (tl.existNote() || tl.existHiddenNote() || tl.existFreeZone()) {
 				tls.add(tl);
@@ -162,7 +162,7 @@ public class LaneRenderer {
 		double cscr = 1.0;
 		double cspd = 1.0;
 		for (TimeLine tl : model.getAllTimeLines()) {
-			if (cbpm != tl.getBPM() || tl.getStop() > 0 || cscr != tl.getScroll() || cspd != tl.getSpeed() || tl.hasSpeedObj() || tl.getSectionLine()) {
+			if (cbpm != tl.getBPM() || tl.getMicroStop() > 0 || cscr != tl.getScroll() || cspd != tl.getSpeed() || tl.hasSpeedObj() || tl.getSectionLine()) {
 				tls.add(tl);
 			} else if (tl.existNote() || tl.existHiddenNote() || tl.existFreeZone()) {
 				tls.add(tl);
@@ -287,12 +287,13 @@ public class LaneRenderer {
 	}
 
 	/**
-	 * 前後のSPEED値と時間の差から現在時間のSPEED値を計算する
+	 * 前後のSPEED値を現在の拍位置で補間する
 	 * 
-	 * @param microtime
+	 * @param microtime 現在時刻(us)
+	 * @param nextTimeline 現在時刻より後にある最初のタイムラインのインデックス
 	 * @return speed value
 	 */
-	private double getCurrentSpeed(long microtime) {
+	private double getCurrentSpeed(long microtime, int nextTimeline) {
 		double speed = 1.0;
 		TimeLine prev = null;
 		TimeLine next = null;
@@ -311,12 +312,26 @@ public class LaneRenderer {
 		if (next == null) {
 			return speed;
 		}
-		final long start = prev != null ? prev.getMicroTime() : 0;
-		final long end = next.getMicroTime();
+		if (prev == null) {
+			return next.getSpeed();
+		}
+		final double start = prev.getSection();
+		final double end = next.getSection();
 		if (end <= start) {
 			return next.getSpeed();
 		}
-		double progress = (double)(microtime - start) / (end - start);
+		if (nextTimeline <= 0 || nextTimeline >= timelines.length) {
+			return next.getSpeed();
+		}
+		final TimeLine current = timelines[nextTimeline - 1];
+		final TimeLine following = timelines[nextTimeline];
+		final long scrollStart = current.getMicroTime() + current.getMicroStop();
+		double section = current.getSection();
+		if (microtime > scrollStart && following.getMicroTime() > scrollStart) {
+			section += (following.getSection() - section) * (microtime - scrollStart)
+					/ (following.getMicroTime() - scrollStart);
+		}
+		double progress = (section - start) / (end - start);
 		progress = Math.max(0, Math.min(1, progress));
 		return speed + (next.getSpeed() - speed) * progress;
 	}
@@ -345,7 +360,11 @@ public class LaneRenderer {
 		final float hispeed = main.getState() != BMSPlayer.STATE_PRACTICE ? playconfig.getHispeed() : 1.0f;
 		final Rectangle[] playerr = skin.getLaneGroupRegion();
 		final boolean enableConstant = playconfig.isEnableConstant() && (main.getState() != BMSPlayer.STATE_PRACTICE);
-		final double speed = enableConstant ? 1.0 : getCurrentSpeed(microtime);
+		int nextTimeline = pos;
+		while (nextTimeline < timelines.length && timelines[nextTimeline].getMicroTime() < microtime) {
+			nextTimeline++;
+		}
+		final double speed = enableConstant ? 1.0 : getCurrentSpeed(microtime, nextTimeline);
 		final double hu = lanes[0].region.y + lanes[0].region.height;
 		final double hl = playconfig.isEnablelift() ? lanes[0].region.y + lanes[0].region.height * playconfig.getLift() : lanes[0].region.y;
 		final double rxhs = (hu - hl) * hispeed * speed;
@@ -434,13 +453,14 @@ public class LaneRenderer {
 		double bpm = model.getBpm();
 		double nbpm = bpm;
 		double nscroll = 1.0;
-		for (int i = (pos > 5 ? pos - 5 : 0); i < timelines.length && timelines[i].getMicroTime() <= microtime; i++) {
-			nbpm = timelines[i].getBPM();
-			nscroll = timelines[i].getScroll();
+		int nextTimeline = (pos > 5 ? pos - 5 : 0);
+		for (; nextTimeline < timelines.length && timelines[nextTimeline].getMicroTime() <= microtime; nextTimeline++) {
+			nbpm = timelines[nextTimeline].getBPM();
+			nscroll = timelines[nextTimeline].getScroll();
 		}
 		nowbpm = nbpm;
 		final boolean enableConstant = playconfig.isEnableConstant() && (main.getState() != BMSPlayer.STATE_PRACTICE);
-		final double speed = enableConstant? 1.0 : getCurrentSpeed(microtime);
+		final double speed = enableConstant? 1.0 : getCurrentSpeed(microtime, nextTimeline);
 		final double region = nscroll > 0 ? (240000 / nbpm / hispeed / speed) / nscroll : 0;
 		// double sect = (bpm / 60) * 4 * 1000;
 		// TODO hu,hlをレーン毎に変更
@@ -593,6 +613,12 @@ public class LaneRenderer {
 			} else if (pos == i - 1) {
 				boolean b = true;
 				for (int lane = 0; lane < lanes.length; lane++) {
+					final Note previous = timelines[pos].getNote(lane);
+					if (enableConstant && previous instanceof LongNote ln && !ln.isEnd()
+							&& ln.getPair().getMicroTime() >= microtime) {
+						b = false;
+						break;
+					}
 					final Note note = tl.getNote(lane);
 					final FreeZoneNote fz = tl.getFreeZone(lane);
 					if (fz != null && (fz.isEnd() ? fz : fz.getPair()).getMicroTime() >= microtime) {
@@ -745,7 +771,7 @@ public class LaneRenderer {
 								final float dscale = dsth > scale ? (dsth - scale) / 2 : 0;
 								this.drawLongNote(sprite, lanes[lane].longImage, dstx, (float) (dsty + dy), dstw,
 										(float) (dsty < (lanes[lane].region.y - dscale) ? dsty - (lanes[lane].region.y -dscale) : dy), dsth, lane,
-										ln);
+										ln, !enableConstant || ln.getPair().getMicroTime() <= lnLimit);
 							}
 							// System.out.println(dy);
 						}
@@ -871,13 +897,15 @@ public class LaneRenderer {
 	}
 
 	final private void drawLongNote(SkinObjectRenderer sprite, TextureRegion[] longImage, float x, float y, float width, float height, float scale,
-			int lane, LongNote ln) {
+			int lane, LongNote ln, boolean showEnd) {
+		// CONSTANT 表示境界外にある終端を描画しない場合、終端分の領域を本体で埋める
+		final float bodyHeight = showEnd ? height - scale : height;
 
 		if ((model.getLntype() == BMSModel.LNTYPE_HELLLONGNOTE && ln.getType() == LongNote.TYPE_UNDEFINED)
 				|| ln.getType() == LongNote.TYPE_HELLLONGNOTE) {
 			// HLN
 			final JudgeManager judge = main.getJudgeManager();
-			sprite.draw(longImage[judge.getHellLongNoteBodyState(lane, ln)], x, y - height + scale, width, height - scale);
+			sprite.draw(longImage[judge.getHellLongNoteBodyState(lane, ln)], x, y - height + scale, width, bodyHeight);
 			// 終端は描画しない
 			sprite.draw(longImage[5], x, y - height, width, scale);
 			return;
@@ -891,22 +919,22 @@ public class LaneRenderer {
 					longImage[judge.getProcessingLongNote(lane) == ln.getPair() ? 6
 							: (judge.getPassingLongNote(lane) == ln && ln.getState() != 0
 									? (judge.getHellChargeJudge(lane) ? 8 : 9) : 7)],
-					x, y - height + scale, width, height - scale);
-			sprite.draw(longImage[4], x, y, width, scale);
+					x, y - height + scale, width, bodyHeight);
+			if (showEnd) sprite.draw(longImage[4], x, y, width, scale);
 			sprite.draw(longImage[5], x, y - height, width, scale);
 		} else if ((model.getLntype() == BMSModel.LNTYPE_CHARGENOTE && ln.getType() == LongNote.TYPE_UNDEFINED)
 				|| ln.getType() == LongNote.TYPE_CHARGENOTE) {
 			// CN
 			sprite.draw(longImage[main.getJudgeManager().getProcessingLongNote(lane) == ln.getPair() ? 2 : 3], x,
-					y - height + scale, width, height - scale);
-			sprite.draw(longImage[0], x, y, width, scale);
+					y - height + scale, width, bodyHeight);
+			if (showEnd) sprite.draw(longImage[0], x, y, width, scale);
 			sprite.draw(longImage[1], x, y - height, width, scale);
 		} else if ((model.getLntype() == BMSModel.LNTYPE_LONGNOTE && ln.getType() == LongNote.TYPE_UNDEFINED)
 				|| ln.getType() == LongNote.TYPE_LONGNOTE) {
 			// LN
 			sprite.draw(longImage[main.getJudgeManager().getProcessingLongNote(lane) == ln.getPair() ? 2 : 3], x,
-					y - height + scale, width, height - scale);
-            if (config.isForcedCNEndings()) { sprite.draw(longImage[0], x, y, width, scale); }
+					y - height + scale, width, bodyHeight);
+            if (showEnd && config.isForcedCNEndings()) { sprite.draw(longImage[0], x, y, width, scale); }
 			sprite.draw(longImage[1], x, y - height, width, scale);
 		}
 	}
