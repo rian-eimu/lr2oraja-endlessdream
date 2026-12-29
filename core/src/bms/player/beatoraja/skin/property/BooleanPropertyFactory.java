@@ -110,7 +110,7 @@ public class BooleanPropertyFactory {
 		REPLAYDATA_SAVED(new int[] {OPTION_REPLAYDATA_SAVED, OPTION_REPLAYDATA2_SAVED, OPTION_REPLAYDATA3_SAVED, OPTION_REPLAYDATA4_SAVED},
 				numberedNames("replaydata_saved_", 4, 1), index -> createReplayProperty(index, 2)),
 		SELECT_REPLAYDATA(numberedIds(OPTION_SELECT_REPLAYDATA, 4), numberedNames("select_replaydata_", 4, 1), BooleanPropertyFactory::createSelectedReplayProperty),
-		SELECT_PANEL(numberedIds(OPTION_PANEL1, 3), numberedNames("select_panel", 3, 1), BooleanPropertyFactory::createSelectPanelProperty),
+		SELECT_PANEL(numberedIds(OPTION_PANEL1, 6), numberedNames("select_panel", 6, 1), BooleanPropertyFactory::createSelectPanelProperty),
 		PRACTICE_ITEM(numberedIds(OPTION_PRACTICE_ITEM1, 16), numberedNames("practice_item", 16, 1), BooleanPropertyFactory::createPracticeItemProperty),
 		PRACTICE_ITEM_SELECTED(numberedIds(OPTION_PRACTICE_ITEM1_SELECTED, 16), suffixedNames("practice_item", "_selected", 16, 1),
 				BooleanPropertyFactory::createPracticeItemSelectedProperty);

@@ -168,6 +168,16 @@ public class EventFactory {
 		Event create(int index, int eventId);
 	}
 
+	private static void togglePanel(MainState state, int panel) {
+		if (state instanceof MusicSelector selector) {
+			if (selector.getClickPanel() == panel) {
+				selector.closePanel();
+			} else {
+				selector.openPanel(panel);
+			}
+		}
+	}
+
 	public enum EventType {
 
 		/**
@@ -232,6 +242,14 @@ public class EventFactory {
 				((MusicSelector) state).selectSong(BMSPlayerMode.PRACTICE);
 			}						
 		}),
+		/** LR2 互換: 選曲画面のパネル 1 - 7 を開く（開いていれば閉じる） */
+		panel1(1, (state) -> togglePanel(state, 1)),
+		panel2(2, (state) -> togglePanel(state, 2)),
+		panel3(3, (state) -> togglePanel(state, 3)),
+		panel4(4, (state) -> togglePanel(state, 4)),
+		panel5(5, (state) -> togglePanel(state, 5)),
+		panel6(6, (state) -> togglePanel(state, 6)),
+		panel7(7, (state) -> togglePanel(state, 7)),
 		/**
 		 * 楽曲ファイルのドキュメントをOS既定のドキュメントビューアーで開く
 		 */

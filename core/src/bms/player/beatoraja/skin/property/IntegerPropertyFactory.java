@@ -1181,6 +1181,15 @@ public class IntegerPropertyFactory {
 
 	public enum IndexType {
 		
+		/** LR2 互換: 選曲画面のパネル 1 - 7 が開いているか (0 = 閉, 1 = 開) */
+		panel1(1, (state) -> state.getPanelState() == 1 ? 1 : 0),
+		panel2(2, (state) -> state.getPanelState() == 2 ? 1 : 0),
+		panel3(3, (state) -> state.getPanelState() == 3 ? 1 : 0),
+		panel4(4, (state) -> state.getPanelState() == 4 ? 1 : 0),
+		panel5(5, (state) -> state.getPanelState() == 5 ? 1 : 0),
+		panel6(6, (state) -> state.getPanelState() == 6 ? 1 : 0),
+		panel7(7, (state) -> state.getPanelState() == 7 ? 1 : 0),
+		
 		showjudgearea(303, (state) -> (state.resource.getPlayerConfig().isShowjudgearea() ? 1 : 0)),
 		markprocessednote(305, (state) -> (state.resource.getPlayerConfig().isMarkprocessednote() ? 1 : 0)),
 		bpmguide(306, (state) -> (state.resource.getPlayerConfig().isBpmguide() ? 1 : 0)),
