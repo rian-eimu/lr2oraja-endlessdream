@@ -162,7 +162,7 @@ public class JudgeManager {
         this.mssEnabled = resource.isPseudoBssEffective();
         Lane[] lanes = model.getLanes();
 
-        algorithm = JudgeAlgorithm.valueOf(resource.getPlayerConfig().getPlayConfig(orgmode).getPlayconfig().getJudgetype());
+        algorithm = resource.getScoringJudgeAlgorithm();
         JudgeProperty rule = BMSPlayerRule.getBMSPlayerRule(orgmode).judge;
     
         if(resource.getPlayerConfig().isDxMode() && (model.getMode() == Mode.POPN_5K || model.getMode() == Mode.POPN_9K)) {

@@ -60,6 +60,17 @@ public final class PlayerResource {
 
 	private Config config;
 	private PlayerConfig pconfig;
+	/** 現在のプレイまたはリプレイ再生で使用する判定アルゴリズム */
+	private bms.player.beatoraja.play.JudgeAlgorithm scoringJudgeAlgorithm;
+
+	public bms.player.beatoraja.play.JudgeAlgorithm getScoringJudgeAlgorithm() {
+		return scoringJudgeAlgorithm != null ? scoringJudgeAlgorithm : bms.player.beatoraja.play.JudgeAlgorithm.valueOf(
+				pconfig.getPlayConfig(orgmode != null ? orgmode : model.getMode()).getPlayconfig().getJudgetype());
+	}
+
+	public void setScoringJudgeAlgorithm(bms.player.beatoraja.play.JudgeAlgorithm algorithm) {
+		this.scoringJudgeAlgorithm = algorithm;
+	}
 	/**
 	 * プレイモード
 	 */
@@ -177,6 +188,7 @@ public final class PlayerResource {
 	}
 
 	public void clear() {
+		scoringJudgeAlgorithm = null;
 		course = null;
 		courseOrgmode = null;
 		courseindex = 0;

@@ -363,6 +363,7 @@ public class BMSPlayer extends MainState {
 		// (読み込み済みの譜面と食い違う場合は読み直す)。それ以外は設定値に戻す
 		this.model = resource.setPseudoBssOverride(
 				autoplay.mode == BMSPlayerMode.Mode.REPLAY && replay != null ? replay.pseudoBss : null);
+		prepareReplayScoringSettings(config);
 
 		boolean score = true;
 		boolean forceNoIRSend = false;
@@ -1082,13 +1083,14 @@ public class BMSPlayer extends MainState {
 					timer.switchTimer(TIMER_ENDOFNOTE_1P, true);
 				}
 				// stage failed判定
-				// ゲージオートシフト・下限は KEY モード毎の設定（プラクティス時は GAUGE TYPE 設定を維持するため無効化）
-				final int gaugeAutoShift = resolveEffectiveGaugeAutoShift(autoplay, config, resource.getConfigMode());
-				final int bottomShiftableGauge = config.getBottomShiftableGauge(resource.getConfigMode());
+				// ゲージオートシフト・下限はリプレイ記録値または KEY モード毎の設定（プラクティス時は GAUGE TYPE 設定を維持するため無効化）
+				final int gaugeAutoShift = resolveEffectiveGaugeAutoShift(autoplay, config, resource.getConfigMode(), replay);
+				final int bottomShiftableGauge = resolveEffectiveBottomShiftableGauge(autoplay, config, resource.getConfigMode(), replay);
+				final int selectedGauge = replay != null ? replay.gauge : config.getGauge();
 				if (gaugeAutoShift == PlayerConfig.GAUGEAUTOSHIFT_BESTCLEAR || gaugeAutoShift == PlayerConfig.GAUGEAUTOSHIFT_SELECT_TO_UNDER) {
 					final int len = gaugeAutoShift == PlayerConfig.GAUGEAUTOSHIFT_BESTCLEAR
 							? (gauge.getType() >= GrooveGauge.CLASS ? GrooveGauge.EXHARDCLASS + 1 : GrooveGauge.HAZARD + 1)
-							: (gauge.isCourseGauge() ? Math.min(Math.max(config.getGauge(), GrooveGauge.NORMAL) + GrooveGauge.CLASS - GrooveGauge.NORMAL, GrooveGauge.EXHARDCLASS) + 1 : config.getGauge() + 1);
+							: (gauge.isCourseGauge() ? Math.min(Math.max(selectedGauge, GrooveGauge.NORMAL) + GrooveGauge.CLASS - GrooveGauge.NORMAL, GrooveGauge.EXHARDCLASS) + 1 : selectedGauge + 1);
 					int type = gauge.isCourseGauge() ? GrooveGauge.CLASS
 							: gauge.getType() < bottomShiftableGauge ? gauge.getType() : bottomShiftableGauge;
 					for (int i = type; i < len; i++) {
@@ -1275,11 +1277,50 @@ public class BMSPlayer extends MainState {
 		return resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY && resource.isUpdateScore();
 	}
 
+	private void prepareReplayScoringSettings(PlayerConfig config) {
+		String algorithm = config.getPlayConfig(resource.getOriginalMode()).getPlayconfig().getJudgetype();
+		if (replay != null) {
+			if (replay.judgeAlgorithm != null) {
+				algorithm = replay.judgeAlgorithm;
+			} else if (replay.config != null && replay.config.getJudgetype() != null) {
+				algorithm = replay.config.getJudgetype();
+			}
+		}
+		playinfo.judgeAlgorithm = algorithm;
+		JudgeAlgorithm resolvedAlgorithm = null;
+		if (resource.getPlayMode().mode != BMSPlayerMode.Mode.PRACTICE) {
+			try {
+				resolvedAlgorithm = JudgeAlgorithm.valueOf(algorithm);
+			} catch (IllegalArgumentException e) {
+				logger.warn("不明な判定アルゴリズム '{}' のため現在の設定を使用します", algorithm);
+			}
+		}
+		resource.setScoringJudgeAlgorithm(resolvedAlgorithm);
+		playinfo.gaugeAutoShift = replay != null && replay.gaugeAutoShift != null
+				? replay.gaugeAutoShift : config.getGaugeAutoShift(resource.getConfigMode());
+		playinfo.bottomShiftableGauge = replay != null && replay.bottomShiftableGauge != null
+				? replay.bottomShiftableGauge : config.getBottomShiftableGauge(resource.getConfigMode());
+	}
+
 	static int resolveEffectiveGaugeAutoShift(BMSPlayerMode autoplay, PlayerConfig config, Mode configMode) {
+		return resolveEffectiveGaugeAutoShift(autoplay, config, configMode, null);
+	}
+
+	static int resolveEffectiveGaugeAutoShift(BMSPlayerMode autoplay, PlayerConfig config, Mode configMode, ReplayData replay) {
 		if (autoplay != null && autoplay.mode == BMSPlayerMode.Mode.PRACTICE) {
 			return PlayerConfig.GAUGEAUTOSHIFT_NONE;
 		}
+		if (autoplay != null && autoplay.mode == BMSPlayerMode.Mode.REPLAY && replay != null && replay.gaugeAutoShift != null) {
+			return replay.gaugeAutoShift;
+		}
 		return config.getGaugeAutoShift(configMode);
+	}
+
+	static int resolveEffectiveBottomShiftableGauge(BMSPlayerMode autoplay, PlayerConfig config, Mode configMode, ReplayData replay) {
+		if (autoplay != null && autoplay.mode == BMSPlayerMode.Mode.REPLAY && replay != null && replay.bottomShiftableGauge != null) {
+			return replay.bottomShiftableGauge;
+		}
+		return config.getBottomShiftableGauge(configMode);
 	}
 
 	public void setPlaySpeed(int playspeed) {
@@ -1438,6 +1479,9 @@ public class BMSPlayer extends MainState {
 		replay.doubleoption = playinfo.doubleoption;
 		replay.config = replayConfig;
 		replay.pseudoBss = resource.isPseudoBssApplied();
+		replay.judgeAlgorithm = playinfo.judgeAlgorithm;
+		replay.gaugeAutoShift = playinfo.gaugeAutoShift;
+		replay.bottomShiftableGauge = playinfo.bottomShiftableGauge;
 
 		score.setPassnotes(judge.getPastNotes());
 		score.setMinbp(score.getEbd() + score.getLbd() + score.getEpr() + score.getLpr() + score.getEms() + score.getLms() + resource.getSongdata().getNotes() - judge.getPastNotes());
