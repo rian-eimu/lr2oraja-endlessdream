@@ -107,6 +107,20 @@ class ForceLnmodeTest {
         assertEquals(PlayerConfig.FORCE_LNMODE_OFF, new PlayerConfig().getForceLnmode());
     }
 
+    @Test
+    void irScoreDataPropagatesForceLnmodeFlag() {
+        ScoreData score = new ScoreData();
+        score.setSha256("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef");
+
+        bms.player.beatoraja.ir.IRScoreData defaultScore = new bms.player.beatoraja.ir.IRScoreData(score);
+        assertFalse(defaultScore.forceLnmode);
+
+        bms.player.beatoraja.ir.IRScoreData forcedScore = new bms.player.beatoraja.ir.IRScoreData(
+                score, BMSModel.LNTYPE_CHARGENOTE, false, false, true);
+        assertTrue(forcedScore.forceLnmode);
+        assertEquals(bms.player.beatoraja.ir.IRScoreData.LNTYPE_CN, forcedScore.lntype);
+    }
+
     /** 開発中ビルドが boolean の forceLnmode を保存していても、読み込みに失敗しない */
     @Test
     void legacyBooleanForceLnmodeKeyIsIgnored() {

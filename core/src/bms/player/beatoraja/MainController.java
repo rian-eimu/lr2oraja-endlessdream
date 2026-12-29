@@ -1264,17 +1264,21 @@ public class MainController {
 		public final int lntype;
 		public final boolean pseudoBss;
 		public final boolean keystrokeOnly;
+		public final boolean forceLnmode;
 		public volatile int retry = 0;
 		public volatile long lastTry = 0;
 		public volatile long retryAfterMillis = 0;
 		public volatile boolean isSent = false;
 		public IRSendStatus(IRConnection ir, SongData song, ScoreData score, ReplayData replay) {
-			this(ir, song, score, replay, score != null ? score.getMode() : 0, false, false);
+			this(ir, song, score, replay, score != null ? score.getMode() : 0, false, false, false);
 		}
 		public IRSendStatus(IRConnection ir, SongData song, ScoreData score, ReplayData replay, int lntype, boolean pseudoBss) {
-			this(ir, song, score, replay, lntype, pseudoBss, false);
+			this(ir, song, score, replay, lntype, pseudoBss, false, false);
 		}
 		public IRSendStatus(IRConnection ir, SongData song, ScoreData score, ReplayData replay, int lntype, boolean pseudoBss, boolean keystrokeOnly) {
+			this(ir, song, score, replay, lntype, pseudoBss, keystrokeOnly, false);
+		}
+		public IRSendStatus(IRConnection ir, SongData song, ScoreData score, ReplayData replay, int lntype, boolean pseudoBss, boolean keystrokeOnly, boolean forceLnmode) {
 			this.ir = ir;
 			this.song = song;
 			this.course = null;
@@ -1284,8 +1288,12 @@ public class MainController {
 			this.lntype = lntype;
 			this.pseudoBss = pseudoBss;
 			this.keystrokeOnly = keystrokeOnly;
+			this.forceLnmode = forceLnmode;
 		}
 		public IRSendStatus(IRConnection ir, CourseData course, int lnmode, boolean pseudoBss, ScoreData score, ReplayData[] replays) {
+			this(ir, course, lnmode, pseudoBss, score, replays, false);
+		}
+		public IRSendStatus(IRConnection ir, CourseData course, int lnmode, boolean pseudoBss, ScoreData score, ReplayData[] replays, boolean forceLnmode) {
 			this.ir = ir;
 			this.song = null;
 			this.course = course;
@@ -1295,6 +1303,7 @@ public class MainController {
 			this.lntype = IRScoreData.toIrLntype(lnmode, pseudoBss);
 			this.pseudoBss = pseudoBss || IRScoreData.isPseudoBssLntype(this.lntype);
 			this.keystrokeOnly = false;
+			this.forceLnmode = forceLnmode;
 		}
 
 		/**
@@ -1330,7 +1339,7 @@ public class MainController {
 			String targetTitle = course != null ? course.getName() : (song != null ? song.getTitle() : "");
 			logger.info("IRへスコア送信中 : {}", targetTitle);
 			lastTry = System.currentTimeMillis();
-			bms.player.beatoraja.ir.IRScoreData irScore = new bms.player.beatoraja.ir.IRScoreData(score, lntype, pseudoBss, keystrokeOnly);
+			bms.player.beatoraja.ir.IRScoreData irScore = new bms.player.beatoraja.ir.IRScoreData(score, lntype, pseudoBss, keystrokeOnly, forceLnmode);
 			final IRResponse<Object> send1;
 			if (course != null) {
 				irScore.replays = replays;

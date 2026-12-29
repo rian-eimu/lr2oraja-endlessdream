@@ -177,7 +177,7 @@ public class MusicResult extends AbstractResult {
                             || resource.getPlayerConfig().getForceLnmode() != PlayerConfig.FORCE_LNMODE_OFF)
                             ? ScoreLnmode.of(resource.getBMSModel(), resource.getLnmode()) : newscore.getMode();
                     IRSendStatus status = new IRSendStatus(irc.connection, resource.getSongdata(), newscore,
-                            resource.getReplayData(), baseLnmode, pseudoBss, keystrokeOnly);
+                            resource.getReplayData(), baseLnmode, pseudoBss, keystrokeOnly, resource.isForceLnmodeApplied());
     				main.irSendStatus.add(status);
 					addedScores.add(status);
     			}
