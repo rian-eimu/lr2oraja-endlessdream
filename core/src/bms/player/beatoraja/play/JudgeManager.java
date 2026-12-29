@@ -131,7 +131,8 @@ public class JudgeManager {
      */
     private int recentJudgesIndex = 0;
 
-    private int pressesSinceLastAutoadjust = 0;
+    private boolean guideSEAtLNStart = false;
+    private NotesDisplayTimingAutoAdjuster timingAdjuster;
 
     private MultiBadCollector multiBadCollector = new MultiBadCollector();
 
@@ -194,6 +195,23 @@ public class JudgeManager {
 
         final int judgerank = model.getJudgerank();
         final PlayerConfig config = resource.getPlayerConfig();
+        this.guideSEAtLNStart = config.isGuideSEAtLNStart();
+        final BMSPlayerMode playMode = resource.getPlayMode();
+        if (config.isNotesDisplayTimingAutoAdjust() && playMode != null
+                && (playMode.mode == BMSPlayerMode.Mode.PLAY || playMode.mode == BMSPlayerMode.Mode.PRACTICE)) {
+            final PlayConfig modePlayConfig = config.getPlayConfig(main.getMode()).getPlayconfig();
+            this.timingAdjuster = new NotesDisplayTimingAutoAdjuster(
+                    config.getNotesDisplayTimingAutoAdjustSpeed(),
+                    modePlayConfig::getJudgetiming,
+                    nextTiming -> {
+                        modePlayConfig.setJudgetiming(nextTiming);
+                        if (main.getLanerender() != null) {
+                            main.getLanerender().getPlayConfig().setJudgetiming(nextTiming);
+                        }
+                    });
+        } else {
+            this.timingAdjuster = null;
+        }
         final int[] keyJudgeWindowRate = config.isCustomJudge() && !config.isDxMode()
                 ? new int[]{config.getKeyJudgeWindowRatePerfectGreat(), config.getKeyJudgeWindowRateGreat(), config.getKeyJudgeWindowRateGood()}
                 : new int[]{100, 100, 100};
@@ -757,6 +775,9 @@ public class JudgeManager {
                             if ((lntype == BMSModel.LNTYPE_LONGNOTE && ln.getType() == LongNote.TYPE_UNDEFINED)
                                     || ln.getType() == LongNote.TYPE_LONGNOTE || isHellLongNote(ln)) {
                                 state.mpassingcount = 0;
+                                if (guideSEAtLNStart && !isHellLongNote(ln)) {
+                                    keysound.play(0, true);
+                                }
                                 //LN時のレーザー色変更処理
                                 state.lnstartJudge = 0;
                                 state.lnstartDuration = 0;
@@ -1063,6 +1084,9 @@ public class JudgeManager {
                                 if(judgeVanish[judge]) {
                                     state.lnstartJudge = judge;
                                     state.lnstartDuration = dmtime;
+                                    if (guideSEAtLNStart) {
+                                        keysound.play(judge, dmtime >= 0);
+                                    }
                                     state.processing = ln.getPair();
                                     state.releasetime = Long.MIN_VALUE;
                                     state.lnendJudge = Integer.MIN_VALUE;
@@ -1278,7 +1302,7 @@ public class JudgeManager {
                                 state.releasetime = mtime;                              
                                 state.lnendJudge = 3;
                             } else {
-                                this.updateMicro(state, state.processing.getPair(), mtime, Math.min(judge, 3), dmtime, true);
+                                this.updateMicro(state, state.processing.getPair(), mtime, Math.min(judge, 3), dmtime, true, false, !guideSEAtLNStart);
                                 keysound.play(state.processing, getKeyVolume(), 0);
                                 state.processing = null;
                                 state.releasetime = Long.MIN_VALUE;
@@ -1306,13 +1330,13 @@ public class JudgeManager {
                     || state.processing.getType() == LongNote.TYPE_LONGNOTE) {
                     if(state.releasetime != Long.MIN_VALUE && state.releasetime + releasemargin <= mtime) {
                         keysound.setVolume(state.processing.getPair(), 0.0f);
-                        this.updateMicro(state, state.processing.getPair(), mtime, state.lnendJudge, state.processing.getMicroTime() - state.releasetime, true);
+                        this.updateMicro(state, state.processing.getPair(), mtime, state.lnendJudge, state.processing.getMicroTime() - state.releasetime, true, false, !guideSEAtLNStart);
                         keysound.play(state.processing, getKeyVolume(), 0);
                         state.processing = null;
                         state.releasetime = Long.MIN_VALUE;
                         state.lnendJudge = Integer.MIN_VALUE;
                     } else if(state.processing.getMicroTime() < mtime) {
-                        this.updateMicro(state, state.processing.getPair(), mtime, state.lnstartJudge, state.lnstartDuration, true);
+                        this.updateMicro(state, state.processing.getPair(), mtime, state.lnstartJudge, state.lnstartDuration, true, false, !guideSEAtLNStart);
                         keysound.play(state.processing, getKeyVolume(), 0);
                         state.processing = null;                        
                         state.releasetime = Long.MIN_VALUE;
@@ -1432,14 +1456,14 @@ public class JudgeManager {
     private final int[] COMBO_TIMER = { TIMER_COMBO_1P, TIMER_COMBO_2P, TIMER_COMBO_3P };
 
     private void updateMicro(LaneState state, Note n, long mtime, int judge, long mfast, boolean judgeVanish) {
-        updateMicro(state, n, mtime, judge, mfast, judgeVanish, false);
+        updateMicro(state, n, mtime, judge, mfast, judgeVanish, false, true);
     }
 
     private void updateMicroMultiBad(LaneState state, Note n, long mtime, int judge, long mfast, boolean judgeVanish) {
-        updateMicro(state, n, mtime, judge, mfast, judgeVanish, true);
+        updateMicro(state, n, mtime, judge, mfast, judgeVanish, true, false);
     }
 
-    private void updateMicro(LaneState state, Note n, long mtime, int judge, long mfast, boolean judgeVanish, boolean multiBad) {
+    private void updateMicro(LaneState state, Note n, long mtime, int judge, long mfast, boolean judgeVanish, boolean multiBad, boolean playGuideSE) {
         if (n.isFreeZoneInner()) {
             if (judgeVanish) {
                 n.setState(judge + 1);
@@ -1503,30 +1527,22 @@ public class JudgeManager {
             mjudgefast[judgeindex] = mfast;
         }
         main.update(judge, mtime / 1000);
-        if (!multiBad) {
+        if (!multiBad && playGuideSE) {
             keysound.play(judge, mfast >= 0);
         }
 
-        final PlayerConfig player = main.main.getPlayerConfig();
-        final PlayConfig pc = player.getPlayConfig(main.getMode()).getPlayconfig();
-        if(player.isNotesDisplayTimingAutoAdjust()) {
-            final BMSPlayerMode autoplay = main.resource.getPlayMode();
-            if(autoplay.mode == BMSPlayerMode.Mode.PLAY || autoplay.mode == BMSPlayerMode.Mode.PRACTICE) {
-                if (judge <= 3) {
-                    pressesSinceLastAutoadjust++;
-                    if (pressesSinceLastAutoadjust > 9) {
-                        if (mfast <= -500 || mfast >= 500) {
-                            int nextTiming = pc.getJudgetiming() + (int) (mfast < 0 ? 1 : -1);
-                            nextTiming = com.badlogic.gdx.math.MathUtils.clamp(nextTiming, PlayConfig.JUDGETIMING_MIN, PlayConfig.JUDGETIMING_MAX);
-                            pc.setJudgetiming(nextTiming);
-                            if (main.getLanerender() != null) {
-                                main.getLanerender().getPlayConfig().setJudgetiming(nextTiming);
-                            }
-                        }
-                        pressesSinceLastAutoadjust = 0;
-                    }
-                }
-            }           
+        // ノーツ表示タイミングの自動調整（LN 終端とマルチ BAD は除外する）
+        if (timingAdjuster != null && !multiBad && !(n instanceof LongNote ln && ln.isEnd())) {
+            timingAdjuster.add(judge, mfast);
+        }
+    }
+
+    /**
+     * 曲が終わったときに呼ぶ。自動調整が「曲の終わりにまとめて」なら、ここでノーツ表示タイミングを動かす。
+     */
+    public void finishTimingAutoAdjust() {
+        if (timingAdjuster != null) {
+            timingAdjuster.finish();
         }
     }
 

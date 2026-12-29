@@ -115,6 +115,19 @@ public final class PlayerConfig {
 	 */
 	private boolean notesDisplayTimingAutoAdjust = false;
 
+	/** 自動調整の速さ: 約 10 ノーツ分の統計で合わせる */
+	public static final int AUTOADJUST_FAST = 0;
+	/** 自動調整の速さ: 約 30 ノーツ分（標準） */
+	public static final int AUTOADJUST_STANDARD = 1;
+	/** 自動調整の速さ: 約 100 ノーツ分 */
+	public static final int AUTOADJUST_SLOW = 2;
+	/** 自動調整の速さ: 曲の終わりに 1 曲分のずれの中央値でまとめて合わせる */
+	public static final int AUTOADJUST_SONG = 3;
+	/**
+	 * ディスプレイ表示タイミング自動調整の速さ ({@link #AUTOADJUST_FAST} ～ {@link #AUTOADJUST_SONG})
+	 */
+	private int notesDisplayTimingAutoAdjustSpeed = AUTOADJUST_STANDARD;
+
     /**
      * 選曲時のモードフィルター
      */
@@ -269,6 +282,8 @@ public final class PlayerConfig {
 	 * Guide SE
 	 */
 	private boolean isGuideSE = false;
+	/** LN ガイド SE を終点ではなく始点で鳴らすか */
+	private boolean guideSEAtLNStart = false;
 
 	/**
 	 * Window Hold
@@ -393,6 +408,29 @@ public final class PlayerConfig {
 
 	public void setNotesDisplayTimingAutoAdjust(boolean notesDisplayTimingAutoAdjust) {
 		this.notesDisplayTimingAutoAdjust = notesDisplayTimingAutoAdjust;
+	}
+
+	public int getNotesDisplayTimingAutoAdjustSpeed() {
+		return notesDisplayTimingAutoAdjustSpeed;
+	}
+
+	public void setNotesDisplayTimingAutoAdjustSpeed(int speed) {
+		this.notesDisplayTimingAutoAdjustSpeed = MathUtils.clamp(speed, AUTOADJUST_FAST, AUTOADJUST_SONG);
+	}
+
+	/**
+	 * 自動調整の設定を 1 つの値で返す。0 は OFF、1 から 4 は速い・標準・ゆっくり・曲の終わりにまとめて。
+	 */
+	public int getNotesDisplayTimingAutoAdjustMode() {
+		return notesDisplayTimingAutoAdjust ? notesDisplayTimingAutoAdjustSpeed + 1 : 0;
+	}
+
+	/** @see #getNotesDisplayTimingAutoAdjustMode() */
+	public void setNotesDisplayTimingAutoAdjustMode(int mode) {
+		notesDisplayTimingAutoAdjust = mode > 0;
+		if (mode > 0) {
+			setNotesDisplayTimingAutoAdjustSpeed(mode - 1);
+		}
 	}
 
 	public boolean isBpmguide() {
@@ -1037,6 +1075,14 @@ public final class PlayerConfig {
 		this.isGuideSE = isGuideSE;
 	}
 
+	public boolean isGuideSEAtLNStart() {
+		return guideSEAtLNStart;
+	}
+
+	public void setGuideSEAtLNStart(boolean guideSEAtLNStart) {
+		this.guideSEAtLNStart = guideSEAtLNStart;
+	}
+
 	public boolean isWindowHold() {
 		return isWindowHold;
 	}
@@ -1195,6 +1241,7 @@ public final class PlayerConfig {
 	}
 
 	private void validate(boolean migrateLnmode) {
+		notesDisplayTimingAutoAdjustSpeed = MathUtils.clamp(notesDisplayTimingAutoAdjustSpeed, AUTOADJUST_FAST, AUTOADJUST_SONG);
 		if(skin == null) {
 			skin = new SkinConfig[SkinType.getMaxSkinTypeID() + 1];
 		}

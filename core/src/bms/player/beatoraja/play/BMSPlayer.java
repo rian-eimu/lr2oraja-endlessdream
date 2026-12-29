@@ -1364,6 +1364,8 @@ public class BMSPlayer extends MainState {
 	}
 
 	private void saveConfig() {
+		// 曲の終わり(完奏・途中終了・リトライ・練習)はすべてここを通る
+		judge.finishTimingAutoAdjust();
 		for (CourseData.CourseDataConstraint c : resource.getConstraint()) {
 			if (c == NO_SPEED) {
 				return;

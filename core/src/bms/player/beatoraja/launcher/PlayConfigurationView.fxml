@@ -197,7 +197,8 @@
                                                  <SpinnerValueFactory.IntegerSpinnerValueFactory />
                                              </valueFactory>
                                          </NumericSpinner>
-                                         <CheckBox fx:id="notesdisplaytimingautoadjust" mnemonicParsing="false" text="%NOTESDISPLAYTIMING_AUTOADJUST" GridPane.columnIndex="2" GridPane.rowIndex="4" GridPane.columnSpan="2" />
+                                         <Label text="%NOTESDISPLAYTIMING_AUTOADJUST" GridPane.columnIndex="2" GridPane.rowIndex="4" />
+                                         <ComboBox fx:id="notesdisplaytimingautoadjust" prefWidth="150.0" GridPane.columnIndex="3" GridPane.rowIndex="4" />
                                          <Label text="%HISPEED_FIX" GridPane.columnIndex="0" GridPane.rowIndex="5" />
                                          <ComboBox fx:id="fixhispeed" prefWidth="150.0" GridPane.columnIndex="1" GridPane.rowIndex="5" />
                                          <Label text="%HISPEED_MARGIN" GridPane.columnIndex="2" GridPane.rowIndex="5" />
@@ -331,7 +332,10 @@
                                          <CheckBox fx:id="showhiddennote" mnemonicParsing="false" text="%SHOW_HIDDEN_NOTE" GridPane.columnIndex="2" GridPane.rowIndex="1" />
                                          <CheckBox fx:id="judgeregion" mnemonicParsing="false" text="%JUDGE_REGION" GridPane.columnIndex="1" GridPane.rowIndex="1" />
                                          <CheckBox fx:id="markprocessednote" mnemonicParsing="false" text="%MARK_PROCESSED_NOTE" GridPane.columnIndex="3" GridPane.rowIndex="1" />
-                                         <CheckBox fx:id="guidese" mnemonicParsing="false" text="%GUIDE_SE" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                                         <HBox alignment="CENTER_LEFT" spacing="8.0" GridPane.columnIndex="1" GridPane.rowIndex="2">
+                                             <CheckBox fx:id="guidese" mnemonicParsing="false" text="%GUIDE_SE" />
+                                             <ComboBox fx:id="lnGuideSETiming" accessibleText="LN GUIDE SE" />
+                                         </HBox>
                                          <CheckBox fx:id="windowhold" mnemonicParsing="false" text="%WINDOW_HOLD" GridPane.columnIndex="2" GridPane.rowIndex="2" />
                                          <CheckBox fx:id="showpastnote" mnemonicParsing="false" text="%SHOW_PAST_NOTE" GridPane.columnIndex="3" GridPane.rowIndex="2" />
                                          <CheckBox fx:id="noteretention" mnemonicParsing="false" text="%NOTE_RETENTION" GridPane.columnIndex="4" GridPane.rowIndex="2" />
