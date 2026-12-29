@@ -37,9 +37,14 @@ public abstract class MainState {
 	private final ScoreDataProperty score = new ScoreDataProperty();
 
 	public MainState(MainController main) {
+		this(main, main.getTimer(), main.getPlayerResource());
+	}
+
+	/** タイマーと PlayerResource を指定して作る（スキンプレビューのデモ画面用） */
+	protected MainState(MainController main, TimerManager timer, PlayerResource resource) {
 		this.main = main;
-		timer = main.getTimer();
-		resource = main.getPlayerResource();
+		this.timer = timer;
+		this.resource = resource;
 	}
 
 	public abstract void create();
@@ -119,7 +124,7 @@ public abstract class MainState {
 		if (skin != null) {
 			SkinWidgetManager.changeSkin(skin);
 			for (IntMap.Entry<Offset> e : skin.getOffset().entries()) {
-				SkinOffset offset = main.getOffset(e.key);
+				SkinOffset offset = resolveOffsetValue(e.key);
 				if(offset == null || e.value == null) {
 					continue;
 				}
@@ -144,7 +149,12 @@ public abstract class MainState {
 		return sd != null ? sd.getJudgeCount(judge, fast) : 0;
 	}
 
-	public SkinOffset getOffsetValue(int id) {
+	public final SkinOffset getOffsetValue(int id) {
+		return resolveOffsetValue(id);
+	}
+
+	/** プレビュー描画時にオフセット参照を差し替えるための拡張ポイント */
+	protected SkinOffset resolveOffsetValue(int id) {
 		return main.getOffset(id);
 	}
 

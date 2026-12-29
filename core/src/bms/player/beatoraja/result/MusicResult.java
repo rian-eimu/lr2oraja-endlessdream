@@ -49,6 +49,11 @@ public class MusicResult extends AbstractResult {
 		super(main);
 	}
 
+	/** タイマーと PlayerResource を指定して作る（スキンプレビューのデモ画面用） */
+	protected MusicResult(MainController main, TimerManager timer, PlayerResource resource) {
+		super(main, timer, resource);
+	}
+
 	public void create() {
 		for(int i = 0;i < REPLAY_SIZE;i++) {
 			saveReplay[i] = main.getPlayDataAccessor().existsReplayData(resource.getBMSModel(),

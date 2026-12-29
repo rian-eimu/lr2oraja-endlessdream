@@ -21,6 +21,11 @@ public class MusicDecide extends MainState {
 		super(main);
 	}
 
+	/** スキンプレビューのデモ画面用 */
+	protected MusicDecide(MainController main, TimerManager timer, PlayerResource resource) {
+		super(main, timer, resource);
+	}
+
 	public void create() {
 		cancel = false;
 		

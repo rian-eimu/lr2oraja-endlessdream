@@ -1038,6 +1038,10 @@ public class SkinProperty {
 	public static final int BUTTON_SKINSELECT_BATTLE9 = 184;
 	public static final int BUTTON_SKINSELECT_COURSE_RESULT = 185;
 	public static final int BUTTON_CHANGE_SKIN = 190;
+	public static final int BUTTON_PREVIEW_RESTART = 191;
+	public static final int BUTTON_PREVIEW_PAUSE = 192;
+	public static final int BUTTON_PREVIEW_SEEK = 193;
+	public static final int BUTTON_PREVIEW_SCENARIO = 194;
 	public static final int BUTTON_OPEN_IR_WEBSITE = 210;
 	public static final int BUTTON_SKIN_CUSTOMIZE1 = 220;
 	public static final int BUTTON_SKIN_CUSTOMIZE10 = 229;

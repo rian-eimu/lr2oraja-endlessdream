@@ -865,6 +865,27 @@ public class EventFactory {
 				}
 			}
 		}),
+		preview_restart(SkinProperty.BUTTON_PREVIEW_RESTART, (state) -> {
+			if (state instanceof bms.player.beatoraja.config.SkinConfiguration configuration) {
+				configuration.restartPreview();
+			}
+		}),
+		preview_pause(SkinProperty.BUTTON_PREVIEW_PAUSE, (state) -> {
+			if (state instanceof bms.player.beatoraja.config.SkinConfiguration configuration) {
+				configuration.togglePreviewPause();
+			}
+		}),
+		preview_seek(SkinProperty.BUTTON_PREVIEW_SEEK, (state, arg1) -> {
+			if (state instanceof bms.player.beatoraja.config.SkinConfiguration configuration) {
+				configuration.seekPreview(arg1 >= 0 ? bms.player.beatoraja.config.SkinConfiguration.PREVIEW_SEEK_MILLIS
+						: -bms.player.beatoraja.config.SkinConfiguration.PREVIEW_SEEK_MILLIS);
+			}
+		}),
+		preview_scenario(SkinProperty.BUTTON_PREVIEW_SCENARIO, (state, arg1) -> {
+			if (state instanceof bms.player.beatoraja.config.SkinConfiguration configuration) {
+				configuration.changePreviewScenario(arg1);
+			}
+		}),
 		;
 
 		/**

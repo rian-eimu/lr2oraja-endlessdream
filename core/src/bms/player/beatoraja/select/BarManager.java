@@ -95,6 +95,21 @@ public class BarManager {
 	public BarManager(MusicSelector select) {
 		this.select = select;
 	}
+
+	/** スキンプレビューのデモ画面向けに固定のバー一覧を設定する */
+	public void setBars(DirectoryBar parent, Bar[] bars, int selected) {
+		if (loader != null) {
+			loader.stopRunning();
+		}
+		dir.clear();
+		sourcebars.clear();
+		if (parent != null) {
+			dir.addLast(parent);
+		}
+		dirString = parent != null ? parent.getTitle() + " > " : "";
+		currentsongs = bars;
+		selectedindex = selected;
+	}
 	
 	void init() {
 		TableDataAccessor tdaccessor = new TableDataAccessor(select.resource.getConfig().getTablepath());

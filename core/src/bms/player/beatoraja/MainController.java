@@ -336,6 +336,7 @@ public class MainController {
 	}
 
 	public void changeState(MainStateType state) {
+		if (bms.player.beatoraja.preview.PreviewGuard.blocks("state change")) return;
 		MainState newState = null;
 		switch (state) {
 		case MUSICSELECT:

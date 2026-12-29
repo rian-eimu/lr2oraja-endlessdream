@@ -888,6 +888,14 @@ public class Skin {
 		}
 	}
 
+	/** カスタムタイマーと次回準備時刻をリセットする（スキンプレビューの巻き戻し用） */
+	public void resetTimers() {
+		for (IntMap.Entry<CustomTimer> timer : customTimers) {
+			timer.value.setMicroTimer(Long.MIN_VALUE);
+		}
+		nextpreparetime = -1;
+	}
+
 	/**
 	 * ユーザー定義のオブジェクトを1フレームに1回ずつ更新する。
 	 * 更新順: タイマー -> イベント
