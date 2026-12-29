@@ -38,7 +38,17 @@ public class SongData implements Validatable, IpfsInformation {
 	public static final int CONTENT_TEXT = 1;
 	public static final int CONTENT_BGA = 2;
 	public static final int CONTENT_PREVIEW = 4;
+	/** 参照されている #WAV ファイルが不足している */
+	public static final int CONTENT_MISSING_SOUND = 8;
+	/** 参照されている #BMP ファイルが不足している */
+	public static final int CONTENT_MISSING_BGA = 16;
+	/** #STAGEFILE / #BANNER / #BACKBMP が不足している */
+	public static final int CONTENT_MISSING_IMAGE = 32;
+	/** リソース存在チェック済みフラグ（旧DBの未チェック行と区別する） */
+	public static final int CONTENT_RESOURCE_CHECKED = 64;
 	public static final int CONTENT_NOKEYSOUND = 128;
+	/** プレイに影響するリソース不足（音声または BGA） */
+	public static final int CONTENT_MISSING_RESOURCE = CONTENT_MISSING_SOUND | CONTENT_MISSING_BGA;
 
 	public static final int FAVORITE_SONG = 1;
 	public static final int FAVORITE_CHART = 2;
@@ -126,6 +136,8 @@ public class SongData implements Validatable, IpfsInformation {
 
 	private String charthash;
 	private List<String> org_md5;
+	private transient volatile ResourceCheck resourceCheck;
+	private transient volatile boolean resourceCheckLoaded;
 
 	public SongData() {
 		
@@ -426,6 +438,40 @@ public class SongData implements Validatable, IpfsInformation {
 
 	public boolean hasPreview() {
 		return (content & CONTENT_PREVIEW) != 0;
+	}
+
+	public boolean isResourceChecked() {
+		return (content & CONTENT_RESOURCE_CHECKED) != 0;
+	}
+
+	public boolean hasMissingSound() {
+		return (content & CONTENT_MISSING_SOUND) != 0;
+	}
+
+	public boolean hasMissingBGA() {
+		return (content & CONTENT_MISSING_BGA) != 0;
+	}
+
+	public boolean hasMissingImage() {
+		return (content & CONTENT_MISSING_IMAGE) != 0;
+	}
+
+	/** 不足リソースの詳細（オンデマンド読み込み。未読込または欠損なしの場合は null） */
+	public ResourceCheck getResourceCheck() {
+		return resourceCheck;
+	}
+
+	public void setResourceCheck(ResourceCheck resourceCheck) {
+		this.resourceCheck = resourceCheck;
+	}
+
+	/** {@link #getResourceCheck()} が読み込み済み（または計算済み）かどうか */
+	public boolean isResourceCheckLoaded() {
+		return resourceCheckLoaded;
+	}
+
+	public void setResourceCheckLoaded(boolean loaded) {
+		this.resourceCheckLoaded = loaded;
 	}
 
 	public boolean hasRandomSequence() {

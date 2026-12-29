@@ -11,7 +11,9 @@ import bms.player.beatoraja.play.BMSPlayerRule;
 import bms.player.beatoraja.play.GrooveGauge;
 import bms.player.beatoraja.play.PseudoBssConverter;
 import bms.player.beatoraja.play.bga.BGAProcessor;
+import bms.player.beatoraja.song.ResourceCheckTask;
 import bms.player.beatoraja.song.SongData;
+import bms.player.beatoraja.song.SongDatabaseAccessor;
 import bms.player.beatoraja.song.SongResource;
 import bms.player.beatoraja.song.SongResources;
 import com.badlogic.gdx.utils.Array;
@@ -164,6 +166,12 @@ public final class PlayerResource {
 
 	private final BMSLoudnessAnalyzer loudnessAnalyzer;
 	private Future<BMSLoudnessAnalyzer.AnalysisResult> analysisTask;
+	/** プレイ時のリソースチェック結果を書き戻す DB アクセサ（null 可） */
+	private SongDatabaseAccessor songDatabase;
+
+	public void setSongDatabase(SongDatabaseAccessor songDatabase) {
+		this.songDatabase = songDatabase;
+	}
 
 	private double failMeasure = Double.NaN;
 
@@ -228,11 +236,13 @@ public final class PlayerResource {
 
 		orgmode = model.getMode();
 		bmsresource.setBMSFile(model, chartResource, config, mode);
+		final boolean registered = songdata != null;
 		if(songdata != null) {
 			songdata.setBMSModel(model);
 		} else {
 			songdata = new SongData(model, false);			
 		}
+		ResourceCheckTask.start(songdata, model, chartResource, registered ? songDatabase : null);
 		// TODO 選曲の時点で表名、フォルダ名を補完しておきたい
 		if(tablename.length() == 0 || courseindex != 0){
 			setTableinfo();

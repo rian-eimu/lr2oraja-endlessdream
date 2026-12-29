@@ -72,4 +72,45 @@ public interface SongDatabaseAccessor {
 	public void updateSongDatas(String updatepath, String[] bmsroot, boolean updateAll, boolean updateParentWhenMissing, SongInformationAccessor info);
 
 	void updateSongDatas(String updatePath, String[] bmsroot, boolean updateAll, boolean updateParentWhenMissing, SongInformationAccessor info, SongDatabaseUpdateListener listener);
+
+	/**
+	 * 譜面の不足リソース詳細を返す。欠損なし・未チェック・未対応DBの場合は null。
+	 */
+	default ResourceCheck getResourceCheck(String path) {
+		return null;
+	}
+
+	/** リソースチェック結果と対応する song.content フラグを保存する。 */
+	default void setResourceCheck(String path, ResourceCheck check) {
+	}
+
+	/** まだリソースチェックされていない譜面のパス一覧を返す。 */
+	default java.util.List<String> getResourceUncheckedPaths(int limit) {
+		return java.util.Collections.emptyList();
+	}
+
+	/**
+	 * 未チェックの譜面を最大 {@code limit} 件チェックして結果を保存する。処理件数を返す。
+	 */
+	default int checkUncheckedResources(int limit) {
+		return checkUncheckedResources(limit, () -> false);
+	}
+
+	/**
+	 * 未チェックの譜面を最大 {@code limit} 件チェックして結果を保存する。
+	 * {@code paused} が true の間は途中中断する。
+	 */
+	default int checkUncheckedResources(int limit, java.util.function.BooleanSupplier paused) {
+		return 0;
+	}
+
+	/** リソースチェック未実施の譜面数を返す。 */
+	default int countUncheckedResourceSongs() {
+		return 0;
+	}
+
+	/** #WAV または #BMP ファイルが不足している譜面数を返す。 */
+	default int countMissingResourceSongs() {
+		return 0;
+	}
 }

@@ -517,6 +517,15 @@ public class SkinProperty {
 	public static final int NUMBER_DENSITY_AVERAGE = 364;
 	public static final int NUMBER_DENSITY_AVERAGE_AFTERDOT = 365;
 
+	/** 譜面のキー音存在率（%） */
+	public static final int NUMBER_RESOURCE_SOUND_RATE = 355;
+	public static final int NUMBER_RESOURCE_SOUND_RATE_AFTERDOT = 356;
+	/** 譜面の BGA 存在率（%） */
+	public static final int NUMBER_RESOURCE_BGA_RATE = 357;
+	public static final int NUMBER_RESOURCE_BGA_RATE_AFTERDOT = 358;
+	/** 不足している #WAV / #BMP ファイル数 */
+	public static final int NUMBER_RESOURCE_MISSING_FILES = 359;
+
 	public static final int NUMBER_SONGGAUGE_TOTAL = 368;
 
 	public static final int NUMBER_RANKING1_EXSCORE = 380;
@@ -778,6 +787,15 @@ public class SkinProperty {
 	public static final int OPTION_NO_BPMCHANGE = 176;
 	public static final int OPTION_BPMCHANGE = 177;
 	public static final int OPTION_BPMSTOP = 1177;
+
+	/** リソースチェック済みで #WAV / #BMP の不足がない */
+	public static final int OPTION_RESOURCE_COMPLETE = 1185;
+	/** #WAV または #BMP のファイルが不足している */
+	public static final int OPTION_RESOURCE_MISSING = 1186;
+	/** #WAV ファイルが不足している */
+	public static final int OPTION_RESOURCE_SOUND_MISSING = 1187;
+	/** #BMP ファイルが不足している */
+	public static final int OPTION_RESOURCE_BGA_MISSING = 1188;
 	public static final int OPTION_NO_RANDOMSEQUENCE = 178;
 	public static final int OPTION_RANDOMSEQUENCE = 179;
 

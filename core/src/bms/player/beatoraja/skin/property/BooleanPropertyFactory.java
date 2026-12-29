@@ -464,6 +464,24 @@ public class BooleanPropertyFactory {
 		chart_no_bpmchange(OPTION_NO_BPMCHANGE, new SongDataBooleanProperty(model -> model.getMinbpm() == model.getMaxbpm())),
 		chart_bpmchange(OPTION_BPMCHANGE, new SongDataBooleanProperty(model -> model.getMinbpm() < model.getMaxbpm())),
 		chart_bpmstop(OPTION_BPMSTOP, new SongDataBooleanProperty(model -> model.isBpmstop())),
+		// プレイ時の再チェックでフラグが更新され得るため static にしない
+		chart_resource_complete(OPTION_RESOURCE_COMPLETE, new DrawProperty(DrawProperty.TYPE_NO_STATIC, (state) -> {
+			final SongData song = state.resource.getSongdata();
+			return song != null && song.isResourceChecked()
+					&& (song.getContent() & SongData.CONTENT_MISSING_RESOURCE) == 0;
+		})),
+		chart_resource_missing(OPTION_RESOURCE_MISSING, new DrawProperty(DrawProperty.TYPE_NO_STATIC, (state) -> {
+			final SongData song = state.resource.getSongdata();
+			return song != null && (song.getContent() & SongData.CONTENT_MISSING_RESOURCE) != 0;
+		})),
+		chart_resource_sound_missing(OPTION_RESOURCE_SOUND_MISSING, new DrawProperty(DrawProperty.TYPE_NO_STATIC, (state) -> {
+			final SongData song = state.resource.getSongdata();
+			return song != null && song.hasMissingSound();
+		})),
+		chart_resource_bga_missing(OPTION_RESOURCE_BGA_MISSING, new DrawProperty(DrawProperty.TYPE_NO_STATIC, (state) -> {
+			final SongData song = state.resource.getSongdata();
+			return song != null && song.hasMissingBGA();
+		})),
 		chart_judge_veryhard(OPTION_JUDGE_VERYHARD, new SongDataBooleanProperty(model -> model.getJudge() == 0 || (model.getJudge() >= 10 && model.getJudge() < 35))),
 		chart_judge_hard(OPTION_JUDGE_HARD, new SongDataBooleanProperty(model -> model.getJudge() == 1 || (model.getJudge() >= 35 && model.getJudge() < 60))),
 		chart_judge_normal(OPTION_JUDGE_NORMAL, new SongDataBooleanProperty(model -> model.getJudge() == 2 || (model.getJudge() >= 60 && model.getJudge() < 85))),
