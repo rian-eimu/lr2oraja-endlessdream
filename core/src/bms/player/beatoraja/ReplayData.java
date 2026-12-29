@@ -93,6 +93,21 @@ public final class ReplayData implements Validatable {
 	 * この項目がない古いリプレイは null (記録時の状態が不明) となり、再生時は現在の設定値に従う
 	 */
 	public Boolean pseudoBss;
+	/**
+	 * 記録時の判定アルゴリズム（ノーツ選択アルゴリズム）。
+	 * 古いリプレイでは null となり、config.judgetype または現在の設定値にフォールバックする
+	 */
+	public String judgeAlgorithm;
+	/**
+	 * 記録時のゲージオートシフト設定。
+	 * 古いリプレイでは null となり、再生時は現在の設定値に従う
+	 */
+	public Integer gaugeAutoShift;
+	/**
+	 * 記録時のゲージオートシフト下限ゲージ。
+	 * 古いリプレイでは null となり、再生時は現在の設定値に従う
+	 */
+	public Integer bottomShiftableGauge;
 	
 	public void shrink() {
 		if (keylog.length == 0) return;

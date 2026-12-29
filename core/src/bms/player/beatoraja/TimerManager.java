@@ -57,6 +57,11 @@ public class TimerManager {
 		return nowmicrotime;
 	}
 
+	/** 状態開始からの経過時間(us)を時計から直接読む（BGレーン再生スレッド等のフレーム間補間用） */
+	public long getClockMicroTime() {
+		return frozen ? nowmicrotime : (clock.getAsLong() - starttime) / 1000;
+	}
+
 	public long getNowMicroTime(int id) {
 		if(isTimerOn(id)) {
 			return nowmicrotime - getMicroTimer(id);

@@ -187,8 +187,8 @@ public abstract class PCM<T> {
 			if (lowerName.endsWith(".wav")) {
 				try (WavInputStream input = new WavInputStream(new BufferedInputStream(source))) {
 					switch(input.type) {
-					case 1:
-					case 3:
+					case WavInputStream.FORMAT_PCM:
+					case WavInputStream.FORMAT_FLOAT:
 					{
 						channels = input.channels;
 						sampleRate = input.sampleRate;
@@ -202,10 +202,8 @@ public abstract class PCM<T> {
 							StreamUtils.copyStream(input, output);
 							pcm = ByteBuffer.wrap(output.getBuffer()).order(ByteOrder.LITTLE_ENDIAN);
 							pcm.limit(output.size());
-							if (input.type == 1 && bitsPerSample == 32) {
-								for (int i = 0; i + 4 <= pcm.limit(); i += 4) {
-									pcm.putFloat(i, (float) pcm.getInt(i) / Integer.MAX_VALUE);
-								}
+							if (input.type == WavInputStream.FORMAT_PCM && bitsPerSample == 32) {
+								convertIntToFloat(pcm);
 							}
 						}
 						break;					
@@ -427,6 +425,13 @@ public abstract class PCM<T> {
 			return output;
 		}
 
+		/** 32bitは以降の処理でfloatとして扱うため、整数のサンプルを変換する。 */
+		private static void convertIntToFloat(ByteBuffer pcm) {
+			for (int i = 0; i + 4 <= pcm.limit(); i += 4) {
+				pcm.putFloat(i, pcm.getInt(i) / 2147483648f);
+			}
+		}
+
 		private static ByteBuffer allocatePCMBuffer(int capacity, int bitsPerSample) {
 			return bitsPerSample == 16
 					? getDirectByteBuffer(capacity)
@@ -475,7 +480,14 @@ public abstract class PCM<T> {
 	
 	/** @author Nathan Sweet */
 	private static class WavInputStream extends FilterInputStream {
+		static final int FORMAT_PCM = 1;
+		static final int FORMAT_FLOAT = 3;
+		/** 実際のタイプがfmtチャンクの拡張部分にある形式 */
+		private static final int FORMAT_EXTENSIBLE = 0xFFFE;
+
 		private int dataRemaining;
+		/** 直前に読み飛ばしたチャンクのサイズが奇数だったか */
+		private boolean oddChunkSkipped;
 		/**
 		 * PCMのタイプ
 		 */
@@ -502,7 +514,7 @@ public abstract class PCM<T> {
 
 				int fmtChunkLength = seekToChunk('f', 'm', 't', ' ');
 
-				type = read() & 0xff | (read() & 0xff) << 8;
+				final int format = read() & 0xff | (read() & 0xff) << 8;
 
 				channels = read() & 0xff | (read() & 0xff) << 8;
 
@@ -514,7 +526,16 @@ public abstract class PCM<T> {
 
 				bitsPerSample = read() & 0xff | (read() & 0xff) << 8;
 
-				skipFully(fmtChunkLength - 16);
+				if (format == FORMAT_EXTENSIBLE && fmtChunkLength >= 26) {
+					// cbSize(2), 有効ビット数(2), チャンネル配置(4)の後のGUIDの先頭2byteがタイプ
+					skipFully(8);
+					type = read() & 0xff | (read() & 0xff) << 8;
+					skipFully(fmtChunkLength - 26);
+				} else {
+					type = format;
+					skipFully(fmtChunkLength - 16);
+				}
+				oddChunkSkipped = (fmtChunkLength & 1) != 0;
 
 				dataRemaining = seekToChunk('d', 'a', 't', 'a');
 			} catch (Throwable ex) {
@@ -525,7 +546,12 @@ public abstract class PCM<T> {
 
 		private int seekToChunk(char c1, char c2, char c3, char c4) throws IOException {
 			while (true) {
-				boolean found = read() == c1;
+				int first = read();
+				// 奇数サイズのチャンクの後には0が1byte入るが、入れていないファイルもある
+				if (oddChunkSkipped && first == 0) {
+					first = read();
+				}
+				boolean found = first == c1;
 				found &= read() == c2;
 				found &= read() == c3;
 				found &= read() == c4;
@@ -535,6 +561,7 @@ public abstract class PCM<T> {
 				if (found)
 					return chunkLength;
 				skipFully(chunkLength);
+				oddChunkSkipped = (chunkLength & 1) != 0;
 			}
 		}
 

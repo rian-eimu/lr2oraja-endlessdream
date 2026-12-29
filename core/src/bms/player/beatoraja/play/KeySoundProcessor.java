@@ -10,7 +10,10 @@ import bms.model.BMSModel;
 import bms.model.Note;
 import bms.model.TimeLine;
 import bms.player.beatoraja.Config;
+import bms.player.beatoraja.TimerManager;
 import bms.player.beatoraja.audio.AudioDriver;
+
+import java.util.concurrent.locks.LockSupport;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -53,6 +56,22 @@ public class KeySoundProcessor {
 		}
 	}
 	
+	/** 次の音までの待ちの上限(us)。再生速度の変更や停止にこの間隔で追従する */
+	static final long MAX_WAIT_MICROS = 10_000;
+
+	/**
+	 * いまの譜面上の時刻(us)。プレイタイマーは描画のたびにしか進まないため、前の描画からの経過を時計で足し、
+	 * 再生速度(playspeed%)に応じてスケーリングする。
+	 */
+	static long chartTime(long clockMicro, long frameMicro, long playStartMicro, int speed) {
+		return (clockMicro - playStartMicro) + (clockMicro - frameMicro) * (speed - 100) / 100;
+	}
+
+	/** 譜面上の時間(us)を再生速度での実時間(us)に変換する */
+	static long realMicros(long chartMicros, int speed) {
+		return chartMicros * 100 / Math.max(1, speed);
+	}
+
 	/**
 	 * BGレーン再生用スレッド
 	 *
@@ -69,6 +88,8 @@ public class KeySoundProcessor {
 		private long lastPlayedMicroTime = Long.MIN_VALUE;
 
 		public AutoplayThread(BMSModel model, long starttime) {
+			super("BG lane");
+			setDaemon(true);
 			this.starttime = starttime;
 			this.timelines = extractBgTimeLines(model);
 			this.lasttime = timelines.length > 0 ? timelines[timelines.length - 1].getMicroTime() : 0;
@@ -100,19 +121,26 @@ public class KeySoundProcessor {
 		@Override
 		public void run() {
 			final Config config = player.resource.getConfig();
+			final TimerManager timer = player.timer;
 			synchronized (this) {
 				for (long time = starttime; p < timelines.length && timelines[p].getMicroTime() < time; p++)
 					;
 			}
 
 			while (!stop) {
-				final long time = player.timer.getNowMicroTime(TIMER_PLAY);
+				final long playStart = timer.getMicroTimer(TIMER_PLAY);
+				if (playStart == Long.MIN_VALUE) {
+					LockSupport.parkNanos(MAX_WAIT_MICROS * 1000);
+					continue;
+				}
+				final int speed = Math.max(1, player.getPlaySpeed());
+				final long time = chartTime(timer.getClockMicroTime(), timer.getNowMicroTime(), playStart, speed);
 				float volume = player.getAdjustedVolume();
 				if (volume < 0) {
 					volume = config.getAudioConfig().getBgvolume();
 				}
 				final long nextEvalTime = player.getNextConditionalEvalMicroTime();
-				long sleeptime = 0;
+				long waitMicros = 0;
 				boolean finished = false;
 				synchronized (this) {
 					// BGレーン再生（未評価の動的分岐境界より先は評価完了まで待機）
@@ -126,23 +154,21 @@ public class KeySoundProcessor {
 					}
 					if (p < timelines.length) {
 						if (timelines[p].getMicroTime() >= nextEvalTime && time >= nextEvalTime) {
-							sleeptime = 1000;
+							waitMicros = 1000;
 						} else {
-							sleeptime = timelines[p].getMicroTime() - time;
+							waitMicros = Math.min(realMicros(timelines[p].getMicroTime() - time, speed), MAX_WAIT_MICROS);
 						}
-					}
-					if (time >= lasttime && p >= timelines.length && nextEvalTime == Long.MAX_VALUE) {
+					} else if (nextEvalTime == Long.MAX_VALUE) {
 						finished = true;
+					} else {
+						waitMicros = MAX_WAIT_MICROS;
 					}
 				}
 				if (finished) {
 					break;
 				}
-				if (sleeptime > 0) {
-					try {
-						sleep(Math.max(1, sleeptime / 1000));
-					} catch (InterruptedException e) {
-					}
+				if (waitMicros > 0) {
+					LockSupport.parkNanos(Math.max(waitMicros, 1) * 1000);
 				}
 			}
 		}
