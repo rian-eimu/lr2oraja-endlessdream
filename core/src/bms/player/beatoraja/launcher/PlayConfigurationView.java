@@ -289,6 +289,8 @@ public class PlayConfigurationView implements Initializable {
 	private TextField overrideDownloadURL;
 	@FXML
 	private CheckBox waitAllNotesResult;
+	@FXML
+	private CheckBox imeBridgeEnabled;
 
 	@FXML
 	private VBox skin;
@@ -525,6 +527,7 @@ public class PlayConfigurationView implements Initializable {
 		httpDownloadSource.setValue(config.getDownloadSource());
 		overrideDownloadURL.setText(config.getOverrideDownloadURL());
 		waitAllNotesResult.setSelected(config.isWaitAllNotesResult());
+		imeBridgeEnabled.setSelected(config.isImeBridgeEnabled());
 
 		if(players.getItems().contains(config.getPlayername())) {
 			players.setValue(config.getPlayername());
@@ -685,6 +688,7 @@ public class PlayConfigurationView implements Initializable {
 		config.setClipboardWhenScreenshot(clipboardScreenshot.isSelected());
 		config.setScreenshotFormat(screenshotFormat.getValue());
 		config.setWaitAllNotesResult(waitAllNotesResult.isSelected());
+		config.setImeBridgeEnabled(imeBridgeEnabled.isSelected());
 
 		commitPlayer();
 

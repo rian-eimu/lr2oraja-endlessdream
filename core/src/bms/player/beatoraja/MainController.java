@@ -470,6 +470,7 @@ public class MainController {
         try (var perf = PerformanceMetrics.get().Event("Input Processor constructor")) {
 			input = new BMSPlayerInputProcessor(config, player);
 		}
+		bms.player.beatoraja.input.text.ime.WindowsGameplayIme.install();
 
 		switch(config.getAudioConfig().getDriver()) {
 		case OpenAL:
@@ -958,6 +959,7 @@ public class MainController {
 		if (obsListener != null) {
 			obsListener.close();
 		}
+		bms.player.beatoraja.input.text.ime.WindowsGameplayIme.uninstall();
 
 		logger.info("全リソース破棄完了");
 	}
