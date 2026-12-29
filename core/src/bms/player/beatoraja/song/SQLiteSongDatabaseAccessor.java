@@ -308,37 +308,19 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 	 */
 	public SongData[] getSongDatas(String[] hashes) {
 		try {
-			StringBuilder md5str = new StringBuilder();
-			StringBuilder sha256str = new StringBuilder();
-			for (String hash : hashes) {
-				if (hash.length() > 32) {
-					if (sha256str.length() > 0) {
-						sha256str.append(',');
-					}
-					sha256str.append('\'').append(hash).append('\'');
-				} else {
-					if (md5str.length() > 0) {
-						md5str.append(',');
-					}
-					md5str.append('\'').append(hash).append('\'');
-				}
-			}
-			List<SongData> m = qr.query("SELECT * FROM song WHERE md5 IN (" + md5str.toString() + ") OR sha256 IN ("
-					+ sha256str.toString() + ")", songhandler);
-			
-			// 検索並び順保持
-			List<SongData> sorted = m.stream().sorted((a, b) -> {
-				int aIndexSha256 = -1,aIndexMd5 = -1,bIndexSha256 = -1,bIndexMd5 = -1;
-				for(int i = 0;i < hashes.length;i++) {
-					if(hashes[i].equals(a.getSha256())) aIndexSha256 = i;
-					if(hashes[i].equals(a.getMd5())) aIndexMd5 = i;
-					if(hashes[i].equals(b.getSha256())) bIndexSha256 = i;
-					if(hashes[i].equals(b.getMd5())) bIndexMd5 = i;
-				}
-			    int aIndex = Math.min((aIndexSha256 == -1 ? Integer.MAX_VALUE : aIndexSha256), (aIndexMd5 == -1 ? Integer.MAX_VALUE : aIndexMd5));
-			    int bIndex = Math.min((bIndexSha256 == -1 ? Integer.MAX_VALUE : bIndexSha256), (bIndexMd5 == -1 ? Integer.MAX_VALUE : bIndexMd5));
-			    return bIndex - aIndex;
-            }).collect(Collectors.toList());
+			// 16 進以外は保存済みのハッシュと一致し得ないので、SQL に入れない(難易度表など外部の値をそのまま埋め込まない)。
+			final List<String> valid = Stream.of(hashes).filter(SQLiteSongDatabaseAccessor::isHexHash).toList();
+			List<SongData> m = queryByHashes(qr, valid, group -> {
+				var bySha256 = group.stream().collect(Collectors.partitioningBy(hash -> hash.length() > 32));
+				return "SELECT * FROM song WHERE md5 IN (" + quoteHashes(bySha256.get(false)) + ") OR sha256 IN ("
+						+ quoteHashes(bySha256.get(true)) + ")";
+			}, songhandler);
+			// MD5 と SHA-256 の両方で指定された曲は、分けた検索の両方から返り得るため重複を除去する。
+			final Set<String> paths = new HashSet<>();
+			m.removeIf(song -> song.getPath() != null && !paths.add(song.getPath()));
+
+			// 検索並び順保持。位置の表を一度だけ作り、重複したハッシュは最後の位置、SHA-256 と MD5 の小さい方で安定降順に並べる。
+			List<SongData> sorted = sortByHashPosition(m, hashes);
 
 			return toSongDataArray(sorted);
 		} catch (Exception e) {
@@ -347,6 +329,36 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 		}
 
 		return SongData.EMPTY;
+	}
+
+	/** 16 進数文字列（1〜64文字）かどうかを判定する */
+	public static boolean isHexHash(String hash) {
+		if (hash == null || hash.isEmpty() || hash.length() > 64) {
+			return false;
+		}
+		for (int i = 0; i < hash.length(); i++) {
+			char c = hash.charAt(i);
+			if (!(c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F')) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	static List<SongData> sortByHashPosition(List<SongData> songs, String[] hashes) {
+		final Map<String, Integer> lastPosition = new HashMap<>(hashes.length * 2);
+		for (int i = 0; i < hashes.length; i++) {
+			lastPosition.put(hashes[i], i);
+		}
+		final Map<SongData, Integer> rank = new IdentityHashMap<>(songs.size() * 2);
+		for (SongData song : songs) {
+			Integer sha256 = lastPosition.get(song.getSha256());
+			Integer md5 = lastPosition.get(song.getMd5());
+			rank.put(song, Math.min(sha256 != null ? sha256 : Integer.MAX_VALUE, md5 != null ? md5 : Integer.MAX_VALUE));
+		}
+		final List<SongData> sorted = new ArrayList<>(songs);
+		sorted.sort((a, b) -> Integer.compare(rank.get(b), rank.get(a)));
+		return sorted;
 	}
 
 	private String insertGroupBy(String sql) {

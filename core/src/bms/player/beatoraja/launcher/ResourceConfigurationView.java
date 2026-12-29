@@ -312,20 +312,9 @@ public class ResourceConfigurationView implements Initializable {
 		};
 
 		Runnable loadTableRunnable = () -> {
-			try (DirectoryStream<Path> paths = Files.newDirectoryStream(Paths.get(config.getTablepath()))) {
-				paths.forEach((p) -> {
-					if(p.toString().toLowerCase().endsWith(".bmt")) {
-						try {
-							Files.deleteIfExists(p);
-						} catch (IOException ignored) {
-						}
-					}
-				});
-			} catch (IOException ignored) {
-			}
-
+			// 先に消すと取得できなかった表が失われるため、取得できた表だけを置き換え登録外の表のみ削除する
 			TableDataAccessor tda = new TableDataAccessor(config.getTablepath());
-			tda.updateTableData(config.getTableURL());
+			tda.reloadAllTableData(config.getTableURL());
 			refreshLocalTableInfo();
 
 			// Once again, JavaFX UI code must be run inside a Platform context. Hide progress bar and resume
@@ -548,10 +537,15 @@ public class ResourceConfigurationView implements Initializable {
 
     @FXML
 	public void addTableURL() {
-		String s = url.getText();
-		if (s.startsWith("http") && !tableurl.getItems().contains(s)) {
-			tableurl.addItem(new TableInfo(url.getText()));
+		String s = url.getText().strip();
+		if (canAddTableURL(Arrays.asList(TableInfo.toUrlArray(tableurl.getItems())), s)) {
+			tableurl.addItem(new TableInfo(s));
 		}
+	}
+
+	/** 追加できる難易度表の URL かどうか（登録済みの URL は追加しない） */
+	static boolean canAddTableURL(List<String> registered, String url) {
+		return url.startsWith("http") && !registered.contains(url);
 	}
 
     @FXML

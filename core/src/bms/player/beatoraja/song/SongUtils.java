@@ -1,19 +1,22 @@
 package bms.player.beatoraja.song;
 
+import java.io.File;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 
 public class SongUtils {
 
 	private static final int Polynomial = 0xEDB88320;
 
+	/** 選曲画面の最上位を表すCRC */
+	static final String ROOT_CRC = "e2977170";
+
 	public static String crc32(String path, String[] rootdirs, String bmspath) {
-		for (String s : rootdirs) {
-			if (Paths.get(s).toAbsolutePath().getParent().toString().equals(path)) {
-				return "e2977170";
-			}
+		if (rootdirs.length > 0 && isTopLevel(Paths.get(path).toAbsolutePath(), rootdirs)) {
+			return ROOT_CRC;
 		}
 
-		if (path.startsWith(bmspath)) {
+		if (path.startsWith(bmspath + File.separator)) {
 			path = path.substring(bmspath.length() + 1);
 		}
 		final int previousCrc32 = 0;
@@ -28,6 +31,19 @@ public class SongUtils {
 					crc = crc >>> 1;
 		}
 		return Integer.toHexString(~crc); // same as crc ^ 0xFFFFFFFF
+	}
+
+	/** ルートフォルダの親かどうか。別のルートの中にあるフォルダはそのルートの中に表示するため含めない。 */
+	private static boolean isTopLevel(Path path, String[] rootdirs) {
+		boolean parent = false;
+		for (String s : rootdirs) {
+			final Path root = Paths.get(s).toAbsolutePath();
+			if (path.startsWith(root)) {
+				return false;
+			}
+			parent |= path.equals(root.getParent());
+		}
+		return parent;
 	}
 	
 	public static String[] illegalsongs = {
