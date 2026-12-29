@@ -31,6 +31,9 @@ public class IntegerPropertyFactory {
 	private static final int ID_LENGTH = 65536;
 	private static final IntegerProperty[] vcache = new IntegerProperty[ID_LENGTH];
 	private static final IntegerProperty[] icache = new IntegerProperty[ID_LENGTH];
+	/** 未定義の ID を記憶して毎回の全件走査を避ける */
+	private static final boolean[] missingValues = new boolean[ID_LENGTH];
+	private static final boolean[] missingImages = new boolean[ID_LENGTH];
 	
 	public static IntegerProperty getIntegerProperty(int optionid) {
 		if(optionid < 0 || optionid >= ID_LENGTH) {
@@ -38,6 +41,9 @@ public class IntegerPropertyFactory {
 		}
 		if(vcache[optionid] != null) {
 			return vcache[optionid];
+		}
+		if (missingValues[optionid]) {
+			return null;
 		}
 		IntegerProperty result = IntegerPropertyPattern.get(PropertyScope.VALUE, optionid);
 		if (result == null) {
@@ -50,6 +56,9 @@ public class IntegerPropertyFactory {
 		}
 		
 		vcache[optionid] = result;
+		if (result == null) {
+			missingValues[optionid] = true;
+		}
 		return result;
 	}
 	
@@ -370,6 +379,12 @@ public class IntegerPropertyFactory {
 		judge_duration1(525, createJudgeduration(0)),
 		judge_duration2(526, createJudgeduration(1)),
 		judge_duration3(527, createJudgeduration(2)),
+		judge_duration_k1(VALUE_JUDGE_1P_KEYS_DURATION, createSplitJudgeDuration(0, false)),
+		judge_duration_k2(VALUE_JUDGE_2P_KEYS_DURATION, createSplitJudgeDuration(1, false)),
+		judge_duration_k3(VALUE_JUDGE_3P_KEYS_DURATION, createSplitJudgeDuration(2, false)),
+		judge_duration_s1(VALUE_JUDGE_1P_SCRATCH_DURATION, createSplitJudgeDuration(0, true)),
+		judge_duration_s2(VALUE_JUDGE_2P_SCRATCH_DURATION, createSplitJudgeDuration(1, true)),
+		judge_duration_s3(VALUE_JUDGE_3P_SCRATCH_DURATION, createSplitJudgeDuration(2, true)),
 
 		chartlength_minute(1163, (state) -> (state.resource.getSongdata() != null
 			? (state.resource.getSongdata().getLength() / 60000) % 60
@@ -1009,6 +1024,18 @@ public class IntegerPropertyFactory {
 				return 0;
 			};
 		}
+
+		private static IntegerProperty createSplitJudgeDuration(int region, boolean scratch) {
+			return (state) -> {
+				if (state instanceof BMSPlayer player) {
+					var judgement = player.getJudgeManager().getSplitJudgement(region, scratch);
+					if (judgement != null) {
+						return judgement.timingMs();
+					}
+				}
+				return Integer.MIN_VALUE;
+			};
+		}
 	}
 
 	public static IntegerProperty getImageIndexProperty(int optionid) {
@@ -1017,6 +1044,9 @@ public class IntegerPropertyFactory {
 		}
 		if(icache[optionid] != null) {
 			return icache[optionid];
+		}
+		if (missingImages[optionid]) {
+			return null;
 		}
 		IntegerProperty result = null;
 
@@ -1051,6 +1081,9 @@ public class IntegerPropertyFactory {
 		}
 
 		icache[optionid] = result;
+		if (result == null) {
+			missingImages[optionid] = true;
+		}
 		return result;
 	}
 	

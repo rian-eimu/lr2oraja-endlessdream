@@ -25,6 +25,8 @@ public class BooleanPropertyFactory {
 	private static final int ID_LENGTH = 65536;
 	private static final BooleanProperty[] pcache = new BooleanProperty[ID_LENGTH];
 	private static final BooleanProperty[] npcache = new BooleanProperty[ID_LENGTH];
+	/** 未定義の ID を記憶して毎回の全件走査を避ける */
+	private static final boolean[] missingIds = new boolean[ID_LENGTH];
 	
 	public static BooleanProperty getBooleanProperty(int optionid) {
 		final int id = Math.abs(optionid);
@@ -36,6 +38,9 @@ public class BooleanPropertyFactory {
 		}
 		if(optionid < 0 && npcache[id] != null) {
 			return npcache[id];
+		}
+		if (missingIds[id]) {
+			return null;
 		}
 		BooleanProperty result = BooleanPropertyPattern.get(id);
 		if (result == null) {
@@ -54,6 +59,8 @@ public class BooleanPropertyFactory {
 			} else {
 				pcache[id] = result;				
 			}
+		} else {
+			missingIds[id] = true;
 		}
 		
 		return result;
@@ -287,6 +294,17 @@ public class BooleanPropertyFactory {
 				return false;				
 			});
 		}
+	}
+
+	private static DrawProperty createSplitNowJudge(int region, boolean scratch, boolean early) {
+		return new DrawProperty(DrawProperty.TYPE_NO_STATIC, state -> {
+			if (state instanceof BMSPlayer player) {
+				var judgement = player.getJudgeManager().getSplitJudgement(region, scratch);
+				return judgement != null && judgement.rank() > 1
+						&& (early ? judgement.timingMs() > 0 : judgement.timingMs() < 0);
+			}
+			return false;
+		});
 	}
 
 	private static class SongDataBooleanProperty extends DrawConditionProperty {
@@ -573,6 +591,18 @@ public class BooleanPropertyFactory {
 		judge_3p_perfect(OPTION_3P_PERFECT, new NowJudgeDrawCondition(2, 0)),
 		judge_3p_early(OPTION_3P_EARLY, new NowJudgeDrawCondition(2, 1)),
 		judge_3p_late(OPTION_3P_LATE, new NowJudgeDrawCondition(2, 2)),
+		judge_1p_keys_early(OPTION_1P_KEYS_EARLY, createSplitNowJudge(0, false, true)),
+		judge_1p_keys_late(OPTION_1P_KEYS_LATE, createSplitNowJudge(0, false, false)),
+		judge_2p_keys_early(OPTION_2P_KEYS_EARLY, createSplitNowJudge(1, false, true)),
+		judge_2p_keys_late(OPTION_2P_KEYS_LATE, createSplitNowJudge(1, false, false)),
+		judge_3p_keys_early(OPTION_3P_KEYS_EARLY, createSplitNowJudge(2, false, true)),
+		judge_3p_keys_late(OPTION_3P_KEYS_LATE, createSplitNowJudge(2, false, false)),
+		judge_1p_scratch_early(OPTION_1P_SCRATCH_EARLY, createSplitNowJudge(0, true, true)),
+		judge_1p_scratch_late(OPTION_1P_SCRATCH_LATE, createSplitNowJudge(0, true, false)),
+		judge_2p_scratch_early(OPTION_2P_SCRATCH_EARLY, createSplitNowJudge(1, true, true)),
+		judge_2p_scratch_late(OPTION_2P_SCRATCH_LATE, createSplitNowJudge(1, true, false)),
+		judge_3p_scratch_early(OPTION_3P_SCRATCH_EARLY, createSplitNowJudge(2, true, true)),
+		judge_3p_scratch_late(OPTION_3P_SCRATCH_LATE, createSplitNowJudge(2, true, false)),
 		
 		judge_perfect_exist(OPTION_PERFECT_EXIST, new DrawProperty(DrawProperty.TYPE_STATIC_ON_RESULT,
 				(state) -> (state.getJudgeCount(0, true) + state.getJudgeCount(0, false) > 0))),
