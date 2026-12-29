@@ -57,6 +57,10 @@ public class SkinHeader {
 	 */
 	private CustomOffset[] offsets = CustomOffset.EMPTY_ARRAY;
 	/**
+	 * カスタム数値
+	 */
+	private CustomNumber[] numbers = CustomNumber.EMPTY_ARRAY;
+	/**
 	 * カスタムカテゴリー
 	 */
 	private CustomCategory[] categories = CustomCategory.EMPTY_ARRAY;
@@ -141,6 +145,14 @@ public class SkinHeader {
 		this.offsets = offsets;
 	}
 
+	public CustomNumber[] getCustomNumbers() {
+		return numbers;
+	}
+
+	public void setCustomNumbers(CustomNumber[] numbers) {
+		this.numbers = numbers != null ? numbers : CustomNumber.EMPTY_ARRAY;
+	}
+
 	public CustomCategory[] getCustomCategories() {
 		return categories;
 	}
@@ -217,6 +229,16 @@ public class SkinHeader {
 				off.name = of.name;
 			}
 			of.offset = off;
+		}
+
+		for (SkinHeader.CustomNumber number : getCustomNumbers()) {
+			number.value = number.def;
+			for (SkinConfig.NumberValue stored : property.getNumber()) {
+				if (stored.name.equals(number.name)) {
+					number.value = number.clamp(stored.value);
+					break;
+				}
+			}
 		}
 	}
 
@@ -374,6 +396,37 @@ public class SkinHeader {
 		
 		public SkinConfig.Offset getOffset() {
 			return offset;
+		}
+	}
+
+	/**
+	 * スキン設定画面で編集する数値オプション。
+	 */
+	public static final class CustomNumber extends CustomItem {
+
+		public static final CustomNumber[] EMPTY_ARRAY = new CustomNumber[0];
+
+		public final int min;
+		public final int max;
+		/** デフォルト値 (min-max に収めた値) */
+		public final int def;
+
+		private int value;
+
+		public CustomNumber(String name, int min, int max, int def) {
+			super(name);
+			this.min = Math.min(min, max);
+			this.max = Math.max(min, max);
+			this.def = clamp(def);
+			this.value = this.def;
+		}
+
+		public int clamp(int value) {
+			return Math.max(min, Math.min(max, value));
+		}
+
+		public int getValue() {
+			return value;
 		}
 	}
 	

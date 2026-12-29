@@ -80,6 +80,10 @@ public class SkinConfig implements Validatable {
 		 * 設定項目名-オフセットのセット
 		 */
 		private Offset[] offset = new Offset[0];
+		/**
+		 * 設定項目名-カスタム数値のセット
+		 */
+		private NumberValue[] number = new NumberValue[0];
 
 		public Option[] getOption() {
 			return option;
@@ -104,6 +108,14 @@ public class SkinConfig implements Validatable {
 		public void setOffset(Offset[] offset) {
 			this.offset = offset;
 		}
+
+		public NumberValue[] getNumber() {
+			return number;
+		}
+
+		public void setNumber(NumberValue[] number) {
+			this.number = number;
+		}
 		
 		public boolean validate() {
 			if(option == null) {
@@ -120,6 +132,11 @@ public class SkinConfig implements Validatable {
 				offset = new Offset[0];
 			}
 			offset = Validatable.removeInvalidElements(offset);
+
+			if(number == null) {
+				number = new NumberValue[0];
+			}
+			number = Validatable.removeInvalidElements(number);
 			
 			return true;
 		}
@@ -154,6 +171,16 @@ public class SkinConfig implements Validatable {
 		public int r;
 		public int a;
 		
+		@Override
+		public boolean validate() {
+			return name != null && name.length() > 0;
+		}
+	}
+
+	public static class NumberValue implements Validatable {
+		public String name;
+		public int value;
+
 		@Override
 		public boolean validate() {
 			return name != null && name.length() > 0;
