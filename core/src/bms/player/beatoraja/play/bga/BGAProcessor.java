@@ -144,34 +144,41 @@ public class BGAProcessor {
 				}
 				SongResource f = null;
 				try {
-					if (directory.resolve(name).exists()) {
+					final SongResource exact = directory.resolve(name);
+					if (exact.exists()) {
+						final int separator = Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\'));
 						final int index = name.lastIndexOf('.');
-						String fex = null;
-						if (index != -1) {
-							fex = name.substring(index + 1).toLowerCase();
-						}
+						final String fex = index > separator ? name.substring(index + 1).toLowerCase(java.util.Locale.ROOT) : null;
 						if (fex != null) {
 							if (Arrays.asList(VideoFormat.getAllExtensions()).contains(fex)){
-								name = name.substring(0, index);
+								final String base = name.substring(0, index);
 								for (String mov : VideoFormat.getAllExtensions()) {
-									final SongResource mpgfile = directory.resolve(name + "." + mov);
+									final SongResource mpgfile = directory.resolve(base + "." + mov);
 									if (mpgfile.exists()) {
 										f = mpgfile;
 										break;
 									}
 								}
+								if (f == null) {
+									f = exact;
+								}
 							}else if (Arrays.asList(BGImageProcessor.pic_extension).contains(fex)){
-								name = name.substring(0, index);
+								final String base = name.substring(0, index);
 								for (String pic : BGImageProcessor.pic_extension) {
-									final SongResource picfile = directory.resolve(name + "." + pic);
+									final SongResource picfile = directory.resolve(base + "." + pic);
 									if (picfile.exists()) {
 										f = picfile;
 										break;
 									}
 								}
+								if (f == null) {
+									f = exact;
+								}
 							}else{
-								f = directory.resolve(name);
+								f = exact;
 							}
+						} else {
+							f = exact;
 						}
 					}
 					if (f == null) {
@@ -202,8 +209,9 @@ public class BGAProcessor {
 
 				if (f != null) {
 					boolean isMovie = false;
+					final String lowerName = f.name().toLowerCase(java.util.Locale.ROOT);
 					for (String mov : VideoFormat.getAllExtensions()) {
-						if (f.name().toLowerCase().endsWith(mov)) {
+						if (lowerName.endsWith("." + mov)) {
 							try {
 								SongResource movieResource = f;
 								VideoProcessor mm = mpgresource.get(f.cacheKey(), () -> {
