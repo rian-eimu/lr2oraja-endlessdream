@@ -134,7 +134,7 @@ public class ScoreDatabaseAccessor extends SQLiteDatabaseAccessor {
 	public ScoreData getScoreData(String hash, int mode) {
 		ScoreData result = null;
 		try {
-			List<ScoreData> score = Validatable.removeInvalidElements(qr.query("SELECT * FROM score WHERE sha256 = '" + hash + "' AND mode = " + mode, scoreHandler));
+			List<ScoreData> score = Validatable.removeInvalidElements(qr.query("SELECT * FROM score WHERE sha256 = ? AND mode = ?", scoreHandler, hash, mode));
 			if (score.size() > 0) {
 				ScoreData sc = null;
 				for (ScoreData s : score) {
@@ -154,52 +154,34 @@ public class ScoreDatabaseAccessor extends SQLiteDatabaseAccessor {
 	 * プレイヤースコアデータを取得する
 	 */
 	public void getScoreDatas(ScoreDataCollector collector, SongData[] songs, int mode) {
-		StringBuilder str = new StringBuilder(songs.length * 68);
 		// 楽曲ごとに参照する枠が異なるため、枠ごとにまとめて取得する
 		Map<Integer, List<SongData>> slots = new TreeMap<>();
 		for (SongData song : songs) {
 			slots.computeIfAbsent(ScoreLnmode.of(song, mode), key -> new ArrayList<>()).add(song);
 		}
-		slots.forEach((slot, group) -> {
-			str.setLength(0);
-			getScoreDatas(collector, group.toArray(new SongData[0]), slot.intValue(), str);
-		});
+		slots.forEach((slot, group) -> getScoreDatasForSlot(collector, group.toArray(new SongData[0]), slot.intValue()));
 	}
 	
-	private void getScoreDatas(ScoreDataCollector collector, SongData[] songs, int mode, StringBuilder str) {
+	private void getScoreDatasForSlot(ScoreDataCollector collector, SongData[] songs, int mode) {
 		try {
-			int songLength = songs.length;
-			int chunkLength = (songLength + LOAD_CHUNK_SIZE - 1) / LOAD_CHUNK_SIZE;
-			List<ScoreData> scores = new ArrayList<>();
-			for (int i = 0; i < chunkLength;++i) {
-				// [i * CHUNK_SIZE, min(length, (i + 1) * CHUNK_SIZE)
-				final int chunkStart = i * LOAD_CHUNK_SIZE;
-				final int chunkEnd = Math.min(songLength, (i + 1) * LOAD_CHUNK_SIZE);
-				for (int j = chunkStart; j < chunkEnd; ++j) {
-					SongData song = songs[j];
-					if (str.length() > 0) {
-						str.append(',');
-					}
-					str.append('\'').append(song.getSha256()).append('\'');
+			final List<String> hashes = new ArrayList<>(songs.length);
+			for (SongData song : songs) {
+				if (!bms.player.beatoraja.song.SQLiteSongDatabaseAccessor.isHexHash(song.getSha256())) {
+					// 16 進以外は一致し得ない。SQL に入れずに「スコアなし」で返す。
+					continue;
 				}
-
-				List<ScoreData> subScores = Validatable.removeInvalidElements(qr
-						.query("SELECT * FROM score WHERE sha256 IN (" + str.toString() + ") AND mode = " + mode, scoreHandler));
-				str.setLength(0);
-				scores.addAll(subScores);
+				hashes.add(song.getSha256());
 			}
-			for(SongData song : songs) {
-				boolean b = true;
-				for (ScoreData score : scores) {
-					if(song.getSha256().equals(score.getSha256())) {
-						collector.collect(song, score);
-						b = false;
-						break;
-					}
-				}
-				if(b) {
-					collector.collect(song, null);
-				}
+
+			List<ScoreData> scores = Validatable.removeInvalidElements(queryByHashes(qr, hashes,
+					group -> "SELECT * FROM score WHERE sha256 IN (" + quoteHashes(group) + ") AND mode = " + mode, scoreHandler));
+			// 曲ごとの線形探索 (曲数 x スコア数) を避け、HashMap で最初の一致を参照する
+			final Map<String, ScoreData> bySha256 = new HashMap<>(scores.size() * 2);
+			for (ScoreData score : scores) {
+				bySha256.putIfAbsent(score.getSha256(), score);
+			}
+			for (SongData song : songs) {
+				collector.collect(song, bySha256.get(song.getSha256()));
 			}
 		} catch (Exception e) {
 			logger.error("スコア取得時の例外:{}", e.getMessage());

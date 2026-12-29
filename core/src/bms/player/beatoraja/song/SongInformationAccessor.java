@@ -94,35 +94,24 @@ public class SongInformationAccessor extends SQLiteDatabaseAccessor {
 
 	public void getInformation(SongData[] songs) {
 		try {
-			int songLength = songs.length;
-			int chunkLength = (songLength + LOAD_CHUNK_SIZE - 1) / LOAD_CHUNK_SIZE;
-			List<SongInformation> infos = new ArrayList<>();
-			for (int i = 0; i < chunkLength;++i) {
-				// [i * CHUNK_SIZE, min(length, (i + 1) * CHUNK_SIZE)
-				final int chunkStart = i * LOAD_CHUNK_SIZE;
-				final int chunkEnd = Math.min(songLength, (i + 1) * LOAD_CHUNK_SIZE);
-				for (int j = chunkStart; j < chunkEnd; ++j) {
-					SongData song = songs[j];
-					StringBuilder str = new StringBuilder(songs.length * 64);
-					if (song.getSha256() != null) {
-						if (str.length() > 0) {
-							str.append(',');
-						}
-						str.append('\'').append(song.getSha256()).append('\'');
-					}
-
-					List<SongInformation> subInfos = Validatable.removeInvalidElements(qr
-							.query("SELECT * FROM information WHERE sha256 IN (" + str + ")", songhandler));
-					infos.addAll(subInfos);
-					str.setLength(0);
+			final List<String> hashes = new ArrayList<>(songs.length);
+			for (SongData song : songs) {
+				if (SQLiteSongDatabaseAccessor.isHexHash(song.getSha256())) {
+					hashes.add(song.getSha256());
 				}
 			}
+
+			List<SongInformation> infos = Validatable.removeInvalidElements(queryByHashes(qr, hashes,
+					group -> "SELECT * FROM information WHERE sha256 IN (" + quoteHashes(group) + ")", songhandler));
+			// 曲ごとの線形探索 (曲数 x 情報数) を避け、HashMap で照合する
+			final java.util.Map<String, SongInformation> bySha256 = new java.util.HashMap<>(infos.size() * 2);
+			for (SongInformation info : infos) {
+				bySha256.putIfAbsent(info.getSha256(), info);
+			}
 			for (SongData song : songs) {
-				for (SongInformation info : infos) {
-					if (info.getSha256().equals(song.getSha256())) {
-						song.setInformation(info);
-						break;
-					}
+				final SongInformation info = bySha256.get(song.getSha256());
+				if (info != null) {
+					song.setInformation(info);
 				}
 			}
 		} catch (SQLException | RuntimeException e) {

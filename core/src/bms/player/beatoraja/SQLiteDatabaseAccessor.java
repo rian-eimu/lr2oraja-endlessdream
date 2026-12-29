@@ -9,9 +9,12 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import javax.sql.DataSource;
 
@@ -29,6 +32,11 @@ import bms.player.beatoraja.SQLiteDatabaseRepairer.IntegrityCheckMode;
  */
 public abstract class SQLiteDatabaseAccessor {
 
+	/**
+	 * 1 つの SQL に入れるハッシュの数。SQLite は 1,000,000 バイトを超える SQL を拒否する(SHA-256 で約 14,900 件)。
+	 */
+	static final int MAX_HASHES_PER_QUERY = 5000;
+
 	private final ResultSetHandler<List<Column>> columnhandler = new BeanListHandler<Column>(Column.class);
 
 	private final Table[] tables;
@@ -42,6 +50,27 @@ public abstract class SQLiteDatabaseAccessor {
 	 */
 	public Table[] getTables() {
 		return tables;
+	}
+
+	/**
+	 * ハッシュの一覧を SQL の長さの上限に収まる数ずつに分けて検索し、結果を順につなげて返す。
+	 * 複数のハッシュに一致する行は、分けた検索のそれぞれから返ることがある。
+	 *
+	 * @param sql ハッシュの組から SQL を作る関数
+	 */
+	protected static <T> List<T> queryByHashes(QueryRunner qr, List<String> hashes, Function<List<String>, String> sql,
+			ResultSetHandler<List<T>> handler) throws SQLException {
+		final List<T> result = new ArrayList<>();
+		for (int from = 0; from < hashes.size(); from += MAX_HASHES_PER_QUERY) {
+			final int to = Math.min(from + MAX_HASHES_PER_QUERY, hashes.size());
+			result.addAll(qr.query(sql.apply(hashes.subList(from, to)), handler));
+		}
+		return result;
+	}
+
+	/** IN (...) に入れる文字列にする。空の一覧は空文字列(何にも一致しない)。 */
+	protected static String quoteHashes(Collection<String> hashes) {
+		return hashes.stream().map(hash -> "'" + hash + "'").collect(Collectors.joining(","));
 	}
 
 	/**
