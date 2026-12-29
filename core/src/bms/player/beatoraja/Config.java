@@ -196,6 +196,10 @@ public class Config implements Validatable {
 	private int frameskip = 1;
 
 	private boolean updatesong = false;
+	/** 譜面のキー音ファイルが不足している場合に決定画面で通知を表示するか */
+	private boolean missingResourceNotice = true;
+	/** 通知を表示するキー音不足割合の下限（%）。0 のときは 1 つでも欠損があれば表示する */
+	private int missingResourceNoticeThreshold = 1;
 
 	/**
 	 * 楽曲更新時にzip/rarアーカイブも探索するか
@@ -673,6 +677,22 @@ public class Config implements Validatable {
 		return updatesong;
 	}
 
+	public boolean isMissingResourceNotice() {
+		return missingResourceNotice;
+	}
+
+	public void setMissingResourceNotice(boolean missingResourceNotice) {
+		this.missingResourceNotice = missingResourceNotice;
+	}
+
+	public int getMissingResourceNoticeThreshold() {
+		return missingResourceNoticeThreshold;
+	}
+
+	public void setMissingResourceNoticeThreshold(int missingResourceNoticeThreshold) {
+		this.missingResourceNoticeThreshold = missingResourceNoticeThreshold;
+	}
+
 	public void setUpdatesong(boolean updatesong) {
 		this.updatesong = updatesong;
 	}
@@ -959,6 +979,7 @@ public class Config implements Validatable {
 		stagefilePixmapGen = MathUtils.clamp(stagefilePixmapGen, 0, 100);
 		bannerPixmapGen = MathUtils.clamp(bannerPixmapGen, 0, 100);
 		songResourceGen = MathUtils.clamp(songResourceGen, 0, 100);
+		missingResourceNoticeThreshold = MathUtils.clamp(missingResourceNoticeThreshold, 0, 100);
 
 		bmsroot = sanitizePaths(bmsroot);
 

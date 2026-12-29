@@ -29,7 +29,9 @@ import javafx.util.Pair;
 import org.apache.commons.dbutils.QueryRunner;
 import org.apache.commons.dbutils.ResultSetHandler;
 import org.apache.commons.dbutils.handlers.BeanListHandler;
+import org.apache.commons.dbutils.handlers.ColumnListHandler;
 import org.apache.commons.dbutils.handlers.MapListHandler;
+import org.apache.commons.dbutils.handlers.ScalarHandler;
 import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteConfig.SynchronousMode;
 import org.sqlite.SQLiteDataSource;
@@ -128,6 +130,16 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 						new Column("adddate", "INTEGER"),
 						new Column("notes", "INTEGER"),
 						new Column("charthash", "TEXT")
+						),
+				new Table("song_resource",
+						new Column("path", "TEXT", 1, 1),
+						new Column("version", "INTEGER"),
+						new Column("checkdate", "INTEGER"),
+						new Column("sound_events", "INTEGER"),
+						new Column("sound_missing_events", "INTEGER"),
+						new Column("bga_refs", "INTEGER"),
+						new Column("bga_missing", "INTEGER"),
+						new Column("files", "TEXT")
 						));
 		
 		Class.forName("org.sqlite.JDBC");
@@ -154,6 +166,214 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 		
 	public void addPlugin(SongDatabaseAccessorPlugin plugin) {
 		plugins.add(plugin);
+	}
+
+	/** song.content のうちリソースチェックが管理するビット */
+	static final int RESOURCE_CONTENT_MASK = SongData.CONTENT_MISSING_SOUND | SongData.CONTENT_MISSING_BGA
+			| SongData.CONTENT_MISSING_IMAGE | SongData.CONTENT_RESOURCE_CHECKED;
+
+	private static final String RESOURCE_COLUMNS = "sound_events, sound_missing_events, bga_refs, bga_missing, files";
+
+	private static final ResultSetHandler<ResourceCheck> resourcehandler = rs -> {
+		if (!rs.next()) {
+			return null;
+		}
+		return new ResourceCheck(rs.getInt(1), rs.getInt(2), rs.getInt(3), rs.getInt(4),
+				ResourceCheck.parseMissing(rs.getString(5)));
+	};
+
+	@Override
+	public ResourceCheck getResourceCheck(String path) {
+		try {
+			return qr.query("SELECT " + RESOURCE_COLUMNS + " FROM song_resource WHERE path = ?", resourcehandler, path);
+		} catch (SQLException e) {
+			logger.warn("リソースチェック結果の読み込み失敗 : {}", e.getMessage());
+			return null;
+		}
+	}
+
+	@Override
+	public void setResourceCheck(String path, ResourceCheck check) {
+		try (Connection conn = ds.getConnection()) {
+			conn.setAutoCommit(false);
+			writeResourceCheck(qr, conn, path, check, Calendar.getInstance().getTimeInMillis() / 1000);
+			qr.update(conn, "UPDATE song SET content = (content & ?) | ? WHERE path = ?", ~RESOURCE_CONTENT_MASK,
+					check.applyContent(0), path);
+			conn.commit();
+		} catch (SQLException e) {
+			logger.warn("リソースチェック結果の書き込み失敗 : {}", e.getMessage());
+		}
+	}
+
+	private static void writeResourceCheck(QueryRunner qr, Connection conn, String path, ResourceCheck check, long time)
+			throws SQLException {
+		if (check.isComplete()) {
+			qr.update(conn, "DELETE FROM song_resource WHERE path = ?", path);
+		} else {
+			qr.update(conn, "INSERT OR REPLACE INTO song_resource "
+					+ "(path, version, checkdate, sound_events, sound_missing_events, bga_refs, bga_missing, files) "
+					+ "VALUES(?,?,?,?,?,?,?,?)", path, ResourceCheck.VERSION, time, check.getSoundEvents(),
+					check.getSoundMissingEvents(), check.getBgaRefs(), check.getBgaMissing(), check.toJson());
+		}
+	}
+
+	private void finishResourceUpdate(Connection conn) throws SQLException {
+		qr.update(conn, "DELETE FROM song_resource WHERE path NOT IN (SELECT path FROM song)");
+		final Number missing = qr.query(conn, "SELECT COUNT(*) FROM song WHERE (content & ?) != 0",
+				new ScalarHandler<Number>(), SongData.CONTENT_MISSING_RESOURCE);
+		final Number unchecked = qr.query(conn, "SELECT COUNT(*) FROM song WHERE (content & ?) = 0",
+				new ScalarHandler<Number>(), SongData.CONTENT_RESOURCE_CHECKED);
+		logger.info("リソース不足の譜面 : {} / 未チェック : {}",
+				missing != null ? missing.intValue() : 0, unchecked != null ? unchecked.intValue() : 0);
+	}
+
+	@Override
+	public List<String> getResourceUncheckedPaths(int limit) {
+		try {
+			return qr.query("SELECT path FROM song WHERE (content & ?) = 0 LIMIT ?", new ColumnListHandler<String>(1),
+					SongData.CONTENT_RESOURCE_CHECKED, limit);
+		} catch (SQLException e) {
+			logger.warn("未チェック譜面一覧の読み込み失敗 : {}", e.getMessage());
+			return Collections.emptyList();
+		}
+	}
+
+	@Override
+	public int checkUncheckedResources(int limit, java.util.function.BooleanSupplier paused) {
+		final List<String> paths = getResourceUncheckedPaths(limit);
+		if (paths.isEmpty()) {
+			return 0;
+		}
+		final Map<Path, FolderLookup> lookups = new java.util.concurrent.ConcurrentHashMap<>();
+		final long now = Calendar.getInstance().getTimeInMillis() / 1000;
+		int processed = 0;
+		try (Connection conn = ds.getConnection()) {
+			conn.setAutoCommit(false);
+			for (String pathname : paths) {
+				if (paused != null && paused.getAsBoolean()) {
+					break;
+				}
+				Path p;
+				try {
+					p = Paths.get(pathname);
+					if (!p.isAbsolute()) {
+						p = root.resolve(p);
+					}
+				} catch (InvalidPathException e) {
+					continue;
+				}
+				BMSModel model = decodeChartForResourceCheck(p, pathname);
+				if (model == null) {
+					// デコード不可の譜面はチェック済みビットのみ立てて無限再試行を防ぐ
+					qr.update(conn, "UPDATE song SET content = content | ? WHERE path = ?",
+							SongData.CONTENT_RESOURCE_CHECKED, pathname);
+					processed++;
+					continue;
+				}
+				FolderLookup[] shared = new FolderLookup[1];
+				if (!SongArchives.isVirtualPath(p) && p.getParent() != null) {
+					shared[0] = lookups.computeIfAbsent(p.getParent(), FolderLookup::new);
+				}
+				ResourceCheck check = checkResources(model, p, shared, pathname);
+				if (check != null) {
+					writeResourceCheck(qr, conn, pathname, check, now);
+					qr.update(conn, "UPDATE song SET content = (content & ?) | ? WHERE path = ?",
+							~RESOURCE_CONTENT_MASK, check.applyContent(0), pathname);
+				}
+				processed++;
+			}
+			conn.commit();
+		} catch (SQLException e) {
+			logger.warn("未チェック譜面のリソースチェック失敗 : {}", e.getMessage());
+		}
+		return processed;
+	}
+
+	@Override
+	public int countUncheckedResourceSongs() {
+		try {
+			final Number count = qr.query("SELECT COUNT(*) FROM song WHERE (content & ?) = 0",
+					new ScalarHandler<Number>(), SongData.CONTENT_RESOURCE_CHECKED);
+			return count != null ? count.intValue() : 0;
+		} catch (SQLException e) {
+			logger.warn("未チェック譜面数の取得失敗 : {}", e.getMessage());
+			return 0;
+		}
+	}
+
+	@Override
+	public int countMissingResourceSongs() {
+		try {
+			final Number count = qr.query("SELECT COUNT(*) FROM song WHERE (content & ?) != 0",
+					new ScalarHandler<Number>(), SongData.CONTENT_MISSING_RESOURCE);
+			return count != null ? count.intValue() : 0;
+		} catch (SQLException e) {
+			logger.warn("リソース不足譜面数の取得失敗 : {}", e.getMessage());
+			return 0;
+		}
+	}
+
+	private static BMSModel decodeChartForResourceCheck(Path path, String pathname) {
+		try {
+			final String lower = pathname.toLowerCase(Locale.ROOT);
+			if (lower.endsWith(".bmson")) {
+				SongResource resource = SongResources.fromPath(path);
+				return new BMSONDecoder(BMSModel.LNTYPE_LONGNOTE).decode(new ChartInformation(new ChartSource() {
+					@Override
+					public String location() {
+						return resource.displayPath();
+					}
+
+					@Override
+					public java.io.InputStream openStream() throws IOException {
+						return resource.openStream();
+					}
+				}, BMSModel.LNTYPE_LONGNOTE, null));
+			} else if (lower.endsWith(".osu")) {
+				if (SongArchives.isVirtualPath(path)) {
+					SongResource resource = SongResources.fromPath(path);
+					return new OSUDecoder(BMSModel.LNTYPE_LONGNOTE).decode(new ChartInformation(new ChartSource() {
+						@Override
+						public String location() {
+							return resource.displayPath();
+						}
+
+						@Override
+						public java.io.InputStream openStream() throws IOException {
+							return resource.openStream();
+						}
+					}, BMSModel.LNTYPE_LONGNOTE, null));
+				}
+				return new OSUDecoder(BMSModel.LNTYPE_LONGNOTE).decode(path);
+			} else {
+				if (SongArchives.isVirtualPath(path)) {
+					return new BMSDecoder(BMSModel.LNTYPE_LONGNOTE).decode(SongArchives.readEntry(path), false, null);
+				}
+				return new BMSDecoder(BMSModel.LNTYPE_LONGNOTE).decode(path);
+			}
+		} catch (Exception | LinkageError e) {
+			return null;
+		}
+	}
+
+	private static ResourceResolver.Lookup resourceLookup(Path chartPath, FolderLookup[] sharedLookup) {
+		if (SongArchives.isVirtualPath(chartPath)) {
+			return ResourceResolver.Lookup.of(SongResources.fromPath(chartPath).parent());
+		}
+		if (sharedLookup[0] == null && chartPath.getParent() != null) {
+			sharedLookup[0] = new FolderLookup(chartPath.getParent());
+		}
+		return sharedLookup[0] != null ? sharedLookup[0]
+				: ResourceResolver.Lookup.of(SongResources.fromPath(chartPath).parent());
+	}
+
+	private static ResourceCheck checkResources(BMSModel model, Path chartPath, FolderLookup[] sharedLookup, String pathname) {
+		try {
+			return ResourceChecker.check(model, resourceLookup(chartPath, sharedLookup));
+		} catch (IOException | RuntimeException e) {
+			logger.warn("リソースチェック失敗 : {} : {}", pathname, e.getMessage());
+			return null;
+		}
 	}
 	
 	/**
@@ -308,37 +528,19 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 	 */
 	public SongData[] getSongDatas(String[] hashes) {
 		try {
-			StringBuilder md5str = new StringBuilder();
-			StringBuilder sha256str = new StringBuilder();
-			for (String hash : hashes) {
-				if (hash.length() > 32) {
-					if (sha256str.length() > 0) {
-						sha256str.append(',');
-					}
-					sha256str.append('\'').append(hash).append('\'');
-				} else {
-					if (md5str.length() > 0) {
-						md5str.append(',');
-					}
-					md5str.append('\'').append(hash).append('\'');
-				}
-			}
-			List<SongData> m = qr.query("SELECT * FROM song WHERE md5 IN (" + md5str.toString() + ") OR sha256 IN ("
-					+ sha256str.toString() + ")", songhandler);
-			
-			// 検索並び順保持
-			List<SongData> sorted = m.stream().sorted((a, b) -> {
-				int aIndexSha256 = -1,aIndexMd5 = -1,bIndexSha256 = -1,bIndexMd5 = -1;
-				for(int i = 0;i < hashes.length;i++) {
-					if(hashes[i].equals(a.getSha256())) aIndexSha256 = i;
-					if(hashes[i].equals(a.getMd5())) aIndexMd5 = i;
-					if(hashes[i].equals(b.getSha256())) bIndexSha256 = i;
-					if(hashes[i].equals(b.getMd5())) bIndexMd5 = i;
-				}
-			    int aIndex = Math.min((aIndexSha256 == -1 ? Integer.MAX_VALUE : aIndexSha256), (aIndexMd5 == -1 ? Integer.MAX_VALUE : aIndexMd5));
-			    int bIndex = Math.min((bIndexSha256 == -1 ? Integer.MAX_VALUE : bIndexSha256), (bIndexMd5 == -1 ? Integer.MAX_VALUE : bIndexMd5));
-			    return bIndex - aIndex;
-            }).collect(Collectors.toList());
+			// 16 進以外は保存済みのハッシュと一致し得ないので、SQL に入れない(難易度表など外部の値をそのまま埋め込まない)。
+			final List<String> valid = Stream.of(hashes).filter(SQLiteSongDatabaseAccessor::isHexHash).toList();
+			List<SongData> m = queryByHashes(qr, valid, group -> {
+				var bySha256 = group.stream().collect(Collectors.partitioningBy(hash -> hash.length() > 32));
+				return "SELECT * FROM song WHERE md5 IN (" + quoteHashes(bySha256.get(false)) + ") OR sha256 IN ("
+						+ quoteHashes(bySha256.get(true)) + ")";
+			}, songhandler);
+			// MD5 と SHA-256 の両方で指定された曲は、分けた検索の両方から返り得るため重複を除去する。
+			final Set<String> paths = new HashSet<>();
+			m.removeIf(song -> song.getPath() != null && !paths.add(song.getPath()));
+
+			// 検索並び順保持。位置の表を一度だけ作り、重複したハッシュは最後の位置、SHA-256 と MD5 の小さい方で安定降順に並べる。
+			List<SongData> sorted = sortByHashPosition(m, hashes);
 
 			return toSongDataArray(sorted);
 		} catch (Exception e) {
@@ -347,6 +549,36 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 		}
 
 		return SongData.EMPTY;
+	}
+
+	/** 16 進数文字列（1〜64文字）かどうかを判定する */
+	public static boolean isHexHash(String hash) {
+		if (hash == null || hash.isEmpty() || hash.length() > 64) {
+			return false;
+		}
+		for (int i = 0; i < hash.length(); i++) {
+			char c = hash.charAt(i);
+			if (!(c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F')) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	static List<SongData> sortByHashPosition(List<SongData> songs, String[] hashes) {
+		final Map<String, Integer> lastPosition = new HashMap<>(hashes.length * 2);
+		for (int i = 0; i < hashes.length; i++) {
+			lastPosition.put(hashes[i], i);
+		}
+		final Map<SongData, Integer> rank = new IdentityHashMap<>(songs.size() * 2);
+		for (SongData song : songs) {
+			Integer sha256 = lastPosition.get(song.getSha256());
+			Integer md5 = lastPosition.get(song.getMd5());
+			rank.put(song, Math.min(sha256 != null ? sha256 : Integer.MAX_VALUE, md5 != null ? md5 : Integer.MAX_VALUE));
+		}
+		final List<SongData> sorted = new ArrayList<>(songs);
+		sorted.sort((a, b) -> Integer.compare(rank.get(b), rank.get(a)));
+		return sorted;
 	}
 
 	private String insertGroupBy(String sql) {
@@ -612,6 +844,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 						logger.error("楽曲データベース更新時の例外:{}", e.getMessage());
 					}
 				});
+				finishResourceUpdate(conn);
 				conn.commit();
 			} catch (Exception e) {
 				logger.error("楽曲データベース更新時の例外:{}", e.getMessage());
@@ -910,6 +1143,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 			BMSDecoder bmsdecoder = null;
 			BMSONDecoder bmsondecoder = null;
 			OSUDecoder osudecoder = null;
+			final FolderLookup[] sharedLookup = new FolderLookup[1];
 			final int len = records.size();
 			for (Path path : bmsfiles) {
 				long lastModifiedTime = -1;
@@ -1070,8 +1304,15 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
                         sd.setDate((int) lastModifiedTime);
                         sd.setFavorite(favorite != null ? favorite.intValue() : 0);
                         sd.setAdddate((int) property.updatetime);
+                        final ResourceCheck resourceCheck = checkResources(model, path, sharedLookup, pathname);
+                        if (resourceCheck != null) {
+                            sd.setContent(resourceCheck.applyContent(sd.getContent()));
+                        }
                         try {
                             SQLiteSongDatabaseAccessor.this.insert(qr, property.conn, "song", sd);
+                            if (resourceCheck != null) {
+                                writeResourceCheck(qr, property.conn, pathname, resourceCheck, property.updatetime);
+                            }
                         } catch (SQLException e) {
                             e.printStackTrace();
                         }

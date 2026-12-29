@@ -1,9 +1,17 @@
 package bms.player.beatoraja.decide;
 
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
+
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.input.KeyBoardInputProcesseor.ControlKeys;
+import bms.player.beatoraja.modmenu.ImGuiNotify;
 import bms.player.beatoraja.skin.*;
+import bms.player.beatoraja.song.ResourceCheck;
+import bms.player.beatoraja.song.ResourceCheckTask;
+import bms.player.beatoraja.song.SongData;
 
 import static bms.player.beatoraja.skin.SkinProperty.*;
 import static bms.player.beatoraja.SystemSoundManager.SoundType.*;
@@ -16,6 +24,8 @@ import static bms.player.beatoraja.SystemSoundManager.SoundType.*;
 public class MusicDecide extends MainState {
 
 	private boolean cancel;
+	/** このセッション中にすでに不足通知を出した譜面 */
+	private final Set<String> missingResourceNotified = new HashSet<>();
 
 	public MusicDecide(MainController main) {
 		super(main);
@@ -32,6 +42,34 @@ public class MusicDecide extends MainState {
 		loadSkin(SkinType.DECIDE);
 
 		resource.setOrgGaugeOption(resource.getPlayerConfig().getGauge());
+		noticeMissingResources();
+	}
+
+	/**
+	 * キー音ファイルが一定割合以上不足している場合にプレイ前通知を表示する。
+	 * BGA のみの不足はスキン側のプロパティ (OPTION_RESOURCE_BGA_MISSING) に委ねる。
+	 */
+	private void noticeMissingResources() {
+		if (main == null) {
+			return;
+		}
+		final Config config = resource.getConfig();
+		final SongData song = resource.getSongdata();
+		if (config == null || !config.isMissingResourceNotice() || song == null || !song.hasMissingSound()
+				|| !missingResourceNotified.add(song.getPath() + "|" + song.getSha256())) {
+			return;
+		}
+		final ResourceCheck check = ResourceCheckTask.details(song, main.getSongDatabase());
+		if (check == null) {
+			return;
+		}
+		final int missingPermille = 1000 - check.getSoundRatePermille();
+		if (missingPermille < config.getMissingResourceNoticeThreshold() * 10) {
+			return;
+		}
+		final long files = check.getMissing().stream().filter(m -> m.type() == ResourceCheck.Type.WAV).count();
+		ImGuiNotify.warning(String.format(Locale.ROOT,
+				"キー音ファイルが %d 個不足しています (ノーツの %.1f%%)", files, missingPermille / 10.0));
 	}
 
 	public void prepare() {

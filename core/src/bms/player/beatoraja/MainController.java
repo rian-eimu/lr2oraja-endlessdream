@@ -593,6 +593,7 @@ public class MainController {
 
 	private void initializeStates() {
 		resource = new PlayerResource(audio, config, player, loudnessAnalyzer);
+		resource.setSongDatabase(getSongDatabase());
 
 		// 複写は有効化のたびに一度だけ行う (削除したスコアを起動のたびに戻さない)
 		if (player.getForceLnmode() == PlayerConfig.FORCE_LNMODE_OFF) {
@@ -609,6 +610,7 @@ public class MainController {
 		try (var perf = PerformanceMetrics.get().Event("MusicSelector constructor")) {
 			selector = new MusicSelector(this, songUpdated);
 		}
+		startResourceBackfill();
 
 		if(player.getRequestEnable()) {
 			streamController = new StreamController(selector);
@@ -914,6 +916,9 @@ public class MainController {
 	}
 
 	public void dispose() {
+		if (resourceBackfill != null) {
+			resourceBackfill.shutdown();
+		}
 		if (obsListener != null) {
 			obsListener.triggerMainEnded();
 		}
@@ -1183,6 +1188,19 @@ public class MainController {
 	 *
 	 * @author exch
 	 */
+	private bms.player.beatoraja.song.ResourceBackfill resourceBackfill;
+
+	/** リソースチェック導入前に登録された譜面をバックグラウンドでチェックする（プレイ中・楽曲更新中は待機） */
+	private void startResourceBackfill() {
+		if (getSongDatabase() == null || (resourceBackfill != null && resourceBackfill.isAlive())) {
+			return;
+		}
+		resourceBackfill = new bms.player.beatoraja.song.ResourceBackfill(getSongDatabase(),
+				() -> getCurrentState() instanceof BMSPlayer || (updateSong != null && updateSong.isAlive()),
+				ImGuiNotify::info);
+		resourceBackfill.start();
+	}
+
 	class SongUpdateThread extends UpdateThread {
 
 		private final String path;
@@ -1197,6 +1215,7 @@ public class MainController {
 		public void run() {
 			ImGuiNotify.info(this.message);
 			getSongDatabase().updateSongDatas(path, config.getBmsroot(), false, updateParentWhenMissing, getInfoDatabase());
+			startResourceBackfill();
 		}
 	}
 
